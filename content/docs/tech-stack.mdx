@@ -1,0 +1,95 @@
+---
+title: Tech stack & AI stack
+description: What Foodies is built with and why (ADK, LiteLLM/OpenRouter, React, OpenUI, Supabase, Vercel, Render, Unmint), and how AI tooling was used to build it.
+---
+
+<Info>
+**Summary.** The choices favour tools that are well maintained, have many features built in, and that the builder already knew, so the one-day budget went into the product and not into plumbing. The product itself was built by **Claude Code with Claude Opus 5.5 as an orchestrator** that wrote contracts first and then handed all implementation to parallel subagents.
+</Info>
+
+## At a glance
+
+| Layer | Choice | Why |
+|---|---|---|
+| Agent engine | **Google ADK** | Well maintained, many built-in features (sessions, tools, callbacks, streaming, eval tooling), prior experience |
+| Model access | **LiteLLM + OpenRouter** | One interface to many providers, so the model is an admin setting |
+| Web | **React + Vite** | Well-known library with a huge ecosystem, prior experience; Vite for fast builds |
+| Generative UI | **OpenUI** | A rich component library ready to use, prior experience |
+| Data | **Supabase** (Postgres, Auth, RLS, Vault, pgTAP) | Quick to start, with sign-in, row-level security and ready-made APIs on Postgres |
+| Core | **Plain Python + pydantic** | Domain rules behind repository interfaces, so the database can be swapped |
+| Hosting | **Vercel** (web, docs) + **Render** (agent) | Free tiers that are enough for a demo |
+| Docs | **Unmint** | Mintlify-style docs, open source, AI-readable (`llms.txt`) |
+| Built with | **Claude Code (Claude Opus 5.5)** + subagents | Orchestrated, parallel, contract-first build with evals and reviewers |
+
+## Agent engine: Google ADK, LiteLLM and OpenRouter
+
+- **Google ADK** is very well maintained and has a lot built in: sessions (stored in their own Postgres schema), tool calling, callbacks, streaming and eval tooling. There was also prior experience with it. The agent stays thin, with 13 tools over the core library.
+- **LiteLLM + OpenRouter** give one interface to many providers, so the model is an **admin setting**, not a code change:
+  - **Gemini Flash-Lite (latest)** is the default (fast and cheap).
+  - **Gemini Flash (latest)** is the stronger option, one click away.
+  - Other providers (Gemini direct, OpenAI, Anthropic) work with the admin's own key, stored in Vault.
+
+See [Settings, models & security](/docs/settings-and-security).
+
+## Web: React and Vite
+
+**React** is a very well-known library with a huge ecosystem, and there was prior experience with it. **Vite** gives fast builds and a fast dev loop. The app is a static single-page app that talks only to the agent API.
+
+## Generative UI: OpenUI
+
+**OpenUI** has a rich built-in component library that is ready to use, so components did not have to be built from zero. There was prior experience with it too. The same component library renders in the browser and generates the component section of the model's prompt. The components take **menu ids, not data** (see [How it works](/docs/how-it-works#generative-ui-ids-not-data)).
+
+## Data: Supabase
+
+**Supabase** makes it easy to start a new project and comes with what this app needs:
+- **Auth** for sign-in (email + password),
+- **row-level security** and roles (diner vs platform admin), enforced inside Postgres,
+- **ready-made APIs** directly on Postgres (PostgREST), plus RPCs for the rules,
+- **Vault** for provider API keys,
+- **pgTAP** for database tests (142 of them).
+
+## Core: plain Python behind interfaces
+
+The domain rules (scoring, preference conventions, order status) are plain Python + pydantic behind ten small repository interfaces, so any database can be swapped in. See [How it works](/docs/how-it-works#four-products-and-why-they-are-decoupled).
+
+## Hosting: Vercel and Render
+
+- **Vercel** hosts the web app and these docs. Pushes to `main` deploy to production.
+- **Render** hosts the agent.
+
+Both are free tiers, which is enough for a demo. **Honest caveat:** Render's free tier sleeps when idle, so the first request after a quiet period can take up to a minute. The web app shows a "Warming up the kitchen…" screen and retries. The free instance is also limited to 512 MB, which caused a real incident (see the [Build journal](/docs/journal)).
+
+## Docs: Unmint
+
+These docs use **Unmint**: Mintlify-style docs, open source, built on Next.js + Fumadocs. It is AI-readable through [`/llms.txt`](/llms.txt) and [`/llms-full.txt`](/llms-full.txt). Mermaid diagrams were added on top.
+
+## AI stack: how Foodies was built
+
+The product was built with **Claude Code**, with **Claude Opus 5.5 as the orchestrator**. The orchestrator wrote no product code itself. It wrote the contracts and handed all implementation to **parallel subagents**, coordinated through a shared contract and progress log.
+
+```mermaid
+flowchart TB
+  O["Orchestrator<br/>Claude Code · Claude Opus 5.5"] --> C["Contracts + progress log<br/>(overview, db, core, agent API, web/GenUI)"]
+  C --> DB["db builder"]
+  C --> CO["core builder"]
+  C --> AG["agent builder"]
+  C --> WE["web builder"]
+  DB & CO & AG & WE --> I["Integration & deploy"]
+  I --> E["Evals<br/>(HTTP, deployed agent)"]
+  E --> R["Reliability fix<br/>(memory leak → 502s)"]
+  R --> T["Real testers<br/>(145 turns, 8 bugs)"]
+  T --> V["Reviewers<br/>(simplify, UI/UX, final review)"]
+  V -. "findings → contract changes" .-> C
+```
+
+- **Order of work:** contracts first → db, core, agent and web builders in parallel → integration and deploy → evals → reliability fix → real testers → reviewers.
+- **`/goal`** kept the orchestrator working until the stated goal was met. **`/loop`** checked progress every 5 minutes.
+- **Skills used:** OpenUI, ADK, ADK eval, schema-sync (safe database changes), simplify, and UI/UX Pro Max.
+- **In the product:** OpenRouter keeps the model swappable.
+
+### What this process caught
+
+- **Evals caught a memory leak.** Parallel eval conversations pushed the agent to its 512 MB limit and caused 502s. The root cause was a new database client per request. A shared client and a concurrency cap fixed it, and latency halved.
+- **Real testers caught 8 bugs**, including the **dairy-free safety bug**: "I've gone dairy-free" hid dishes by ingredient but not by allergen, so a dish listing dairy was still recommended. It was fixed in core, and the eval safety audit now checks it on every turn.
+
+Details are in the [Build journal](/docs/journal).

@@ -1,6 +1,6 @@
 ---
 title: FAQ for reviewers
-description: Short answers to the questions reviewers are most likely to ask. Why ADK, why structured memory instead of vectors, scaling to big menus, swapping Supabase, PDPL and consent, cost and more.
+description: Short answers to the questions reviewers are most likely to ask. Why ADK, why structured memory instead of vectors, scaling to big menus, swapping Supabase, cost and more.
 ---
 
 <Info>
@@ -39,14 +39,6 @@ Implement the ten `Protocol`s in `foodies_core/repositories.py` for the new stor
 ## How do you swap the LLM?
 
 It is an admin setting: provider and model through LiteLLM, applied within 30 s with no redeploy. OpenRouter uses the platform key. Gemini, OpenAI and Anthropic use the admin's key from Vault. See [Settings, models & security](/docs/settings-and-security).
-
-## PDPL and consent
-
-Could the taste profile be sold or shared with restaurants? **Not without explicit, purpose-specific opt-in consent** under Saudi PDPL (and GDPR-like norms). What exists and what would come next:
-- **Transparency:** the "What I know about you" drawer shows what is stored, and users can remove any preference.
-- **Minimisation:** the policy forbids storing anything that isn't about food (no health details beyond the allergy itself, no religion, location, contact or payment data).
-- **Next:** full export and delete, per-purpose consent, keeping data in-region, and giving restaurants **aggregates, not individual profiles**, unless a user opts in.
-- Allergy data is health-adjacent, so it is treated as sensitive.
 
 ## What does it cost to run?
 
