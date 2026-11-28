@@ -41,12 +41,21 @@ flowchart LR
   AGENT -- LiteLLM --> LLM["LLM provider<br/>OpenRouter default"]
 ```
 
+## Not just a recommender: an agent that acts
+
+Foodies does more than suggest dishes. Through tools it **works out where you are**, **finds restaurants and searches menus**, **recommends with reasons**, **builds a multi-item cart**, **places the order once you tap Confirm**, **tracks its status**, **asks for a rating per dish**, and **updates your memory** (remembers, corrects and forgets preferences). See [How it works](/docs/how-it-works#what-the-agent-can-do).
+
+## Four independent products
+
+Foodies is built as four separate products that are deliberately **not coupled**: the **UI** (foodies-web), the **engine** (foodies-agent), the **core** domain logic (foodies-core) and the **database** (foodies-db). Each one talks only to the layer below it through a written contract. Any one of them can be replaced by another stack later: a new database through a new core adapter, another LLM through a setting, a mobile app or WhatsApp bot as another client of the agent API. Each could also be reused or sold on its own. The [swap matrix](/docs/how-it-works#swap-matrix) shows what changes and what stays.
+
 ## The story in 60 seconds
 
 1. **Problem.** On a multi-restaurant platform, a per-restaurant memory starts from nothing at every new place. The more restaurants there are, the less any one of them knows about you.
 2. **Choice.** I made memory structured and portable. Stated preferences, orders and per-dish ratings feed one profile. A shared `dish_family` (Butter Chicken ↔ Murgh Makhani) carries taste from one menu to another.
 3. **Safety and grounding.** Code decides what is safe and why: allergen filters, scoring and the "why" line are all deterministic. The model decides what to say. Cards in the UI receive menu **ids**, never names or prices, so the model cannot invent a dish.
-4. **Evidence.** An eval suite runs real conversations over HTTP against the deployed agent: **68/71 runs** on the default Gemini Flash-Lite, **0 allergen or diet violations in 63 audited turns**, and a ranking table of "with profile vs cold start". Real testers used the live product for 145 turns. They found 8 bugs, and all 8 were fixed and re-tested.
+4. **Agentic, not just advice.** The same tools that recommend also build the cart, place the order after the user confirms, track it, collect ratings and update memory.
+5. **Evidence.** An eval suite runs real conversations over HTTP against the deployed agent: **68/71 runs** on the default Gemini Flash-Lite, **0 allergen or diet violations in 63 audited turns**, and a ranking table of "with profile vs cold start". Real testers used the live product for 145 turns. They found 8 bugs, and all 8 were fixed and re-tested.
 
 ## How to read these docs
 
@@ -70,6 +79,10 @@ flowchart LR
     Short answers to the questions you are likely to ask.
   </Card>
 </CardGroup>
+
+<Note>
+**Where this could go:** the taste data, aggregated per restaurant, could become **insights for restaurants** about their own diners. The admin Overview page is the first version of that view. See [Limitations & next steps](/docs/limitations#future-restaurant-insights).
+</Note>
 
 <Tip>
 **For AI assistants:** [`/llms.txt`](/llms.txt) indexes every page and [`/llms-full.txt`](/llms-full.txt) holds the full text of the site in one file.

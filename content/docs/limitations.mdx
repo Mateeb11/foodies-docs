@@ -1,10 +1,10 @@
 ---
 title: Limitations & next steps
-description: An honest list of what Foodies does not do yet, and what I would build next with more time.
+description: An honest list of what Foodies does not do yet, what I would build next, and two future directions (restaurant insights and an MCP server for user profiles).
 ---
 
 <Info>
-**Summary.** The main risks are: memory capture depends on the model calling a tool, matching is token/synonym based rather than semantic, the free hosting tier has cold starts and little memory, and the menu and allergen data are curated demo data. Everything below is known and was chosen on purpose for a one-day scope.
+**Summary.** Two future directions are at the end: restaurant insights and an MCP server for user profiles. The main risks are: memory capture depends on the model calling a tool, matching is token/synonym based rather than semantic, the free hosting tier has cold starts and little memory, and the menu and allergen data are curated demo data. Everything below is known and was chosen on purpose for a one-day scope.
 </Info>
 
 ## Known limitations
@@ -31,3 +31,21 @@ description: An honest list of what Foodies does not do yet, and what I would bu
 4. **Push hard filters into SQL** and add Postgres full-text/trigram search for large menus.
 5. **Event compaction** for long sessions, and a paid instance to remove cold starts.
 6. **Online quality signals:** 👍/👎 rate per model and persona setting, and the eval safety checks run on a sample of live turns.
+7. **A Foodies MCP server for user profiles** (see below).
+
+## Future: restaurant insights
+
+The taste data collected across the platform can become **aggregated insights for each restaurant about its own customer base**:
+
+- what their diners actually love (top-rated dishes and families, cuisines),
+- how many are vegetarian or vegan, which allergies are common, how many like it spicy,
+- the average budget per meal,
+- popular dishes vs **what diners ask for but can't find** on the menu.
+
+That answers questions like *"Should we add more vegetarian dishes?"* or *"Is our spice level right for the people who order here?"* The admin **Overview** page ("What users want", top dishes, memory health) is the first version of this view. The next step is to slice it per restaurant.
+
+## Future: an MCP server for user profiles
+
+Expose a **Foodies MCP server** so users can connect **their own** taste profile to the external AI assistant they already use. From there, that assistant could take the same agentic actions: get recommendations, place orders (still confirmed by the user) and rate dishes. It could also help build the profile outside our in-house agent, if the user wants that.
+
+Because the agent and core are decoupled, this is a **thin layer**: MCP tools wrapping the same core services the agent's tools already call, running as the signed-in user under the same row-level security.

@@ -4,7 +4,7 @@ description: The architecture (web → agent → core → db), one chat turn end
 ---
 
 <Info>
-**Summary.** Four products, and each one depends only on the next: the **web** calls only the agent API, the **agent** calls only the core library, and **core** is the only code that knows table names. **The database** enforces security with row-level security. The model picks tools and writes prose. Code does the filtering, scoring and explaining. UI cards receive ids, and the browser loads the real data.
+**Summary.** Foodies is an **agent that acts**, not only a recommender: it finds the restaurant, recommends, builds the cart, places the order after the user confirms, tracks it, collects ratings and updates memory, all through tools. It is built as four independent products, and each one depends only on the next: the **web** calls only the agent API, the **agent** calls only the core library, and **core** is the only code that knows table names. **The database** enforces security with row-level security. The model picks tools and writes prose. Code does the filtering, scoring and explaining. UI cards receive ids, and the browser loads the real data.
 </Info>
 
 ## Architecture
@@ -35,6 +35,23 @@ flowchart LR
 ```
 
 **Dependency rule: nothing skips a layer.** `foodies-web → foodies-agent (HTTP) → foodies_core (import) → foodies-db (Supabase)`. The browser uses Supabase only to sign in. The agent never queries tables itself. The one exception is ADK's own session store, which lives in a separate `adk` schema.
+
+## What the agent can do
+
+The model never touches data directly. It calls these tools, and each one wraps a single core service running as the signed-in user:
+
+| Action | Tool(s) |
+|---|---|
+| Work out where you are (map pin → the restaurant you're in, or nearby ones) | `resolve_location` |
+| Find a restaurant by name (English or Arabic) and make it the current one | `find_restaurant`, `set_current_restaurant` |
+| Search a menu and look up one dish's ingredients and allergens | `search_menu`, `get_menu_item` |
+| Recommend 2–4 dishes with a reason, hiding unsafe ones | `recommend` |
+| Remember, correct or forget a preference | `remember_preference`, `forget_preference` |
+| Read back what it knows about you | `get_taste_profile` |
+| Build or replace a multi-item cart (with quantities and notes) | `propose_order` |
+| Track or cancel an order | `get_order`, `cancel_order` |
+| Place the order | The user taps **Confirm** on the order card. With GenUI off, `confirm_order` runs only after an explicit "yes" |
+| Collect ratings | After serving, it invites a rating. The order card collects 1–5★ per dish, and the ratings reach memory and the next turn |
 
 ## One chat turn, end to end
 
@@ -91,6 +108,21 @@ stateDiagram-v2
 Status after confirmation is **derived from `confirmed_at`**, not stored, so there are no background jobs. The database allows ratings only once an order is served. Ratings flow straight into the taste profile, and the next turn gets a note such as *"since your last reply the user rated ★2 Mixed Grill (too dry)"*.
 
 ## Four products, and why they are decoupled
+
+The four products are deliberately **independent**: UI, engine, core logic and data. Each talks only to the layer below through a contract (an HTTP API, a Python interface, or database RPCs and RLS). Any product can be replaced with another stack or a newer technology without touching the others, and each could be reused or sold on its own.
+
+### Swap matrix
+
+| Product | Can be replaced by | What changes | What stays |
+|---|---|---|---|
+| **UI** (foodies-web) | A mobile app, WhatsApp bot, kiosk or voice front end | A new client of the agent's HTTP/SSE API (GenUI cards optional; plain Markdown mode exists) | Agent, core, database, memory, policy |
+| **Engine** (foodies-agent) | Another agent framework (LangGraph, a custom loop…) behind the same API | Agent internals: tool wiring and session store | The HTTP API the UI uses, the core services, the database |
+| **LLM / provider** | Any model through LiteLLM (OpenRouter, Gemini, OpenAI, Anthropic…) | An admin setting (plus a key in Vault) | Everything else. No redeploy |
+| **Core** (foodies-core) | A rewrite in another language | The domain rules move with it (scoring, preference conventions) | The database contract and the agent API |
+| **Database** (foodies-db) | Another store (another Postgres host, a document DB…) | A new adapter for core's ten repository interfaces, plus re-creating the access rules and RPC rules | Services, scoring, agent, UI |
+
+
+**What each product owns:**
 
 | Product | Owns | Swap story |
 |---|---|---|

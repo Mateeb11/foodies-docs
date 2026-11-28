@@ -19,6 +19,8 @@ description: What the assignment asked for, how each baseline requirement is met
 | 2.6 | Usable deployed interface | React chat on Vercel with streaming, generative UI cards, an order card, a map picker, Arabic (Saudi dialect) with RTL, and light/dark mode | [foodies-taste.vercel.app](https://foodies-taste.vercel.app) |
 | §3 | Menu: 12 or more items, 3 categories, prices, veg/non-veg, spice, ingredients and allergens, overlaps | 10 restaurants with 13–15 items each (about 140 total), 4–5 categories, spice levels 0–3, ingredients and allergens on every item, shared dish families across restaurants | Checked on the live DB in the final review |
 
+**Beyond recommending.** The baseline asks for recommendations. Foodies also **acts** on them: it sets the restaurant (by name or map pin), builds a multi-item cart, places the order when the user taps Confirm, tracks status, asks for per-dish ratings and writes the results back to memory. All of this happens through tools ([list](/docs/how-it-works#what-the-agent-can-do)).
+
 ## Part 2: why a taste profile that travels
 
 The assignment suggests several directions: memory, integrations, scale, UX, voice, reliability. I chose **memory & personalisation** and scoped it to one sharp problem:
