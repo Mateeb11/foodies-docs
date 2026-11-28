@@ -1,0 +1,69 @@
+---
+title: FAQ for reviewers
+description: Short answers to the questions reviewers are most likely to ask. Why ADK, why structured memory instead of vectors, scaling to big menus, swapping Supabase, PDPL and consent, cost and more.
+---
+
+<Info>
+**Summary.** Short, direct answers. Each one links to the page with the details.
+</Info>
+
+## Why Google ADK?
+
+It has a mature tool-calling loop and session persistence (`DatabaseSessionService`, stored in its own `adk` schema), and it works with **any model through LiteLLM**, so the framework doesn't lock in a provider. The agent is thin: 13 tools over core. The domain logic lives in core, so the framework could be replaced without touching it.
+
+## Why structured memory and not a vector store?
+
+Preferences here are a small, typed set: allergy, diet, spice, budget, like/dislike, cuisine. Structured rows give:
+- **exact enforcement** (an allergy is a hard filter, not a similarity score),
+- **clean updates** through supersede, with an audit trail,
+- **easy deletion** and a drawer that shows exactly what is stored.
+
+I would add embeddings to **match** free-text subjects to menu terms, not as the store of record. See [Memory & recommendations](/docs/memory).
+
+## How do you stop hallucinated dishes and prices?
+
+There are three layers. (1) The policy says use tool results only. (2) Tools return compact menu rows by id. (3) **GenUI cards take ids** and load names, prices and allergens from the API, and an unknown id renders nothing. The evals check every card id and every SAR price against the menu table: grounding held on 65 of 66 turns.
+
+## What if the model forgets to save a preference?
+
+That is the main remaining risk, and it is measured: preference-gathering cases pass 15/15, and a separate case checks that one-off wishes are *not* stored. The next step would be a cheap post-turn extractor that proposes preferences for the user to confirm.
+
+## How does it scale to a 200-item menu?
+
+The model's context never grows with the menu, because it sees at most 8 recommendations or 12 search rows. Scoring is O(n) and cheap. Fetching is the real cost. Next steps: push the hard filters (allergen, diet, availability) into SQL, add full-text/trigram search in Postgres, and page results.
+
+## How would you swap Supabase?
+
+Implement the ten `Protocol`s in `foodies_core/repositories.py` for the new store. The in-memory fakes are the template. Then reproduce what the database enforces today: per-user access (RLS), the RPC rules (supersede, price snapshots, rate only when served) and the `taste_affinity` aggregation. Change the JWT verification for the new auth. **Nothing in the agent's tools or the web changes.**
+
+## How do you swap the LLM?
+
+It is an admin setting: provider and model through LiteLLM, applied within 30 s with no redeploy. OpenRouter uses the platform key. Gemini, OpenAI and Anthropic use the admin's key from Vault. See [Settings, models & security](/docs/settings-and-security).
+
+## PDPL and consent
+
+Could the taste profile be sold or shared with restaurants? **Not without explicit, purpose-specific opt-in consent** under Saudi PDPL (and GDPR-like norms). What exists and what would come next:
+- **Transparency:** the "What I know about you" drawer shows what is stored, and users can remove any preference.
+- **Minimisation:** the policy forbids storing anything that isn't about food (no health details beyond the allergy itself, no religion, location, contact or payment data).
+- **Next:** full export and delete, per-purpose consent, keeping data in-region, and giving restaurants **aggregates, not individual profiles**, unless a user opts in.
+- Allergy data is health-adjacent, so it is treated as sensitive.
+
+## What does it cost to run?
+
+The demo runs on free tiers (Vercel, Render free, Supabase). The only usage cost is the LLM. The default **Gemini Flash-Lite** was chosen for being cheap and fast, with typically 2 model round trips per turn. The prompt prefix (policy, persona, UI rules) stays the same across turns, which makes it cache-friendly. At scale the costs that grow are the LLM per turn and a paid always-on agent instance to remove cold starts.
+
+## Why four repos? Isn't that over-engineering for a take-home?
+
+Each repo is small and has one job. The boundaries are what make "swap the DB / swap the LLM" true and testable, and they keep security in one place (the database). The cost was some contract overhead, which I accepted.
+
+## Why did latency improve so much?
+
+Model round trips dominate a turn (about 1.5–2 s each). Letting `recommend` take the restaurant name removed two of them (4 → 2). The shared HTTP client removed per-request client setup and fixed the memory leak. See [Build journal](/docs/journal).
+
+## What would you monitor in production?
+
+Per-turn latency and tool errors, the 👍/👎 rate per model and persona setting, the eval allergen checks run on a sample of live turns, and memory writes per conversation (to catch drift in `remember_preference` behaviour after a model change).
+
+## Where are the credentials?
+
+Credentials are provided privately with the submission. No password, key or token is in these docs or in any repository.

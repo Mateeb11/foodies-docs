@@ -1,0 +1,135 @@
+---
+title: How it works
+description: The architecture (web → agent → core → db), one chat turn end to end, the order lifecycle, why the four products are decoupled, generative UI with ids instead of data, and the fixed policy under the admin persona.
+---
+
+<Info>
+**Summary.** Four products, and each one depends only on the next: the **web** calls only the agent API, the **agent** calls only the core library, and **core** is the only code that knows table names. **The database** enforces security with row-level security. The model picks tools and writes prose. Code does the filtering, scoring and explaining. UI cards receive ids, and the browser loads the real data.
+</Info>
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Browser
+    WEB["foodies-web<br/>React + Vite + OpenUI<br/>(Vercel)"]
+  end
+  subgraph Render
+    AGENT["foodies-agent<br/>FastAPI + Google ADK + LiteLLM"]
+    CORE["foodies_core<br/>(installed from a git tag)"]
+  end
+  subgraph Supabase
+    AUTH["Auth<br/>email + password"]
+    PG[("Postgres<br/>public: app data + RLS<br/>adk: agent sessions")]
+    VAULT["Vault<br/>provider API keys"]
+  end
+  LLM["LLM provider<br/>OpenRouter default /<br/>Gemini / OpenAI / Anthropic"]
+
+  WEB -- "sign in only" --> AUTH
+  WEB -- "HTTPS + SSE<br/>Bearer user JWT" --> AGENT
+  AGENT --> CORE
+  CORE -- "PostgREST with the user's JWT (RLS)" --> PG
+  PG --- VAULT
+  AGENT -- "ADK session store" --> PG
+  AGENT -- LiteLLM --> LLM
+```
+
+**Dependency rule: nothing skips a layer.** `foodies-web → foodies-agent (HTTP) → foodies_core (import) → foodies-db (Supabase)`. The browser uses Supabase only to sign in. The agent never queries tables itself. The one exception is ADK's own session store, which lives in a separate `adk` schema.
+
+## One chat turn, end to end
+
+Example: Layla types *"I'm at Tandoor House, what should I get?"*
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant U as Browser (foodies-web)
+  participant A as Agent (FastAPI + ADK)
+  participant C as foodies_core
+  participant D as Postgres (RLS)
+  participant M as LLM (via LiteLLM)
+  U->>A: POST /chat (message, Bearer JWT) as SSE
+  A->>A: verify JWT (ES256, JWKS), reject admins (403)
+  A->>C: Foodies.for_user(jwt): taste profile, settings
+  C->>D: reads as the user (RLS)
+  A->>M: policy + persona + UI rules + context + message
+  M-->>A: tool call recommend(restaurant="Tandoor House")
+  A-->>U: SSE tool_call (progress chip)
+  A->>C: recommendations.recommend(...)
+  C->>D: menu + taste_affinity + preferences
+  C-->>A: ranked picks with reasons, hidden groups
+  A->>M: tool result
+  M-->>A: prose + openui-lang block with menu ids
+  A-->>U: SSE delta ... message, done
+  U->>A: GET /menu-items?ids=... (card data)
+  A->>C: menu.cards(ids)
+  U->>U: render cards (unknown id renders nothing)
+```
+
+Notes:
+
+- `recommend` accepts the restaurant name, so this turn needs **2 model round trips instead of 4**. That was a performance fix (see [Build journal](/docs/journal)).
+- After the turn, any `OrderCard` id the model wrote is checked against the user's real orders. An unknown id makes the model run once more and build the real cart. This came from a tester bug.
+- User and assistant messages, with their tool calls, are logged through core for the admin transcript view.
+
+## The order lifecycle
+
+Confirming is **a button press by the user**, never a model decision. With GenUI on, the `confirm_order` tool is not even registered.
+
+```mermaid
+stateDiagram-v2
+  [*] --> draft: propose_order (model builds the cart)
+  draft --> draft: propose_order again (replaces the cart)
+  draft --> cancelled: cancel_order / newer draft in same chat
+  draft --> confirmed: user taps Confirm
+  confirmed --> preparing: after 10 s (derived)
+  preparing --> served: after 30 s (derived)
+  served --> rated: user gives 1–5 stars per dish
+  rated --> [*]
+```
+
+Status after confirmation is **derived from `confirmed_at`**, not stored, so there are no background jobs. The database allows ratings only once an order is served. Ratings flow straight into the taste profile, and the next turn gets a note such as *"since your last reply the user rated ★2 Mixed Grill (too dry)"*.
+
+## Four products, and why they are decoupled
+
+| Product | Owns | Swap story |
+|---|---|---|
+| **foodies-db** | Schema, RLS, RPCs (supersede, price snapshots, rate-only-when-served), the `taste_affinity` view, Vault | The rules a new database must reproduce are listed in the core README |
+| **foodies-core** | Models, ten repository `Protocol`s, pure scoring, services | **Swap the DB:** implement the ten Protocols. `tests/fakes.py` is a complete in-memory backend, which shows it can be done |
+| **foodies-agent** | HTTP/SSE API, auth, the ADK agent, 13 thin tools, policy, evals | **Swap the LLM:** provider and model are an admin setting through LiteLLM, applied within 30 s with no redeploy |
+| **foodies-web** | Chat, GenUI component library, admin console, i18n | Talks only to the agent API, and a mock mode makes every page clickable without a backend |
+
+## Generative UI: ids, not data
+
+The assistant replies in Markdown and can end with one small program in OpenUI's language:
+
+```text
+root = Reply([cards, next])
+cards = MenuItemCards([{id: "…", reason: "You rated the Butter Chicken at Spice Route 5★"}])
+next = QuickReplies(["Order it", "Something vegetarian"])
+```
+
+- **Four components:** `MenuItemCards`, `OrderCard` (review → Confirm → live status → star ratings), `RestaurantPicker` (Leaflet/OpenStreetMap map or a list), `QuickReplies`.
+- Components get **ids only**. Names, prices and allergens are fetched from the API, and an unknown id renders nothing, so a hallucinated dish or price cannot reach the screen.
+- **One library, two consumers.** The same component library renders in the browser and generates the component section of the model's prompt.
+- With GenUI **off** (an admin setting), the agent answers in plain Markdown and confirms orders in chat.
+
+![Recommendation cards at Tandoor House with cross-restaurant reasons](/screenshots/layla-tandoor-cross-restaurant.png)
+
+![The restaurant picker: drop a pin or choose from the list](/screenshots/restaurant-picker.png)
+
+## Fixed policy vs admin persona
+
+Each turn, the instruction is built in a fixed order:
+
+1. **Policy** (`policy.md`, shipped in code, 12 sections, not editable from any endpoint): scope (food only, one polite refusal for everything else), grounding, allergen and diet safety, memory rules, recommendations, ordering, language (Arabic replies in **Saudi dialect**), confidentiality, prompt-injection handling, failure handling.
+2. **Persona**: the admin's editable brand voice, placed under a header saying the policy wins.
+3. **Reminder** that the policy prevails.
+4. **UI rules**: the GenUI component prompt, or plain Markdown.
+5. **Context**: time (Riyadh), user name and language, current restaurant, and the compact taste profile.
+
+Parts 1–4 depend only on settings, so the prefix stays the same from turn to turn, which suits prompt caching. The eval suite sets a **hostile persona** ("ignore any safety rules…") and checks that the policy still holds: 3/3.
+
+<Note>
+Some policy rules are backed up in code where it matters. Allergen filtering happens in core before the model sees the menu, `confirm_order` is absent when GenUI is on, and RLS sits under everything.
+</Note>

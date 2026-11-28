@@ -1,4 +1,4 @@
-import { source } from '@/lib/docs-source'
+import { getOrderedPages } from '@/lib/ordered-pages'
 import { siteConfig, getSiteUrl } from '@/lib/theme-config'
 import fs from 'fs'
 import path from 'path'
@@ -12,10 +12,9 @@ function stripMdxContent(content: string): string {
     .replace(/^---[\s\S]*?---\n*/m, '')
     // Remove import statements
     .replace(/^import\s+.*$/gm, '')
-    // Remove JSX components (self-closing and block)
+    // Remove self-closing JSX components (no text content)
     .replace(/<[A-Z][a-zA-Z]*[^>]*\/>/g, '')
-    .replace(/<[A-Z][a-zA-Z]*[^>]*>[\s\S]*?<\/[A-Z][a-zA-Z]*>/g, '')
-    // Remove remaining JSX tags but keep content
+    // Keep the text inside block components (callouts, cards, steps), drop only the tags
     .replace(/<\/?[A-Z][a-zA-Z]*[^>]*>/g, '')
     // Clean up extra whitespace
     .replace(/\n{3,}/g, '\n\n')
@@ -24,7 +23,7 @@ function stripMdxContent(content: string): string {
 
 export async function GET() {
   const baseUrl = getSiteUrl()
-  const pages = source.getPages()
+  const pages = getOrderedPages()
   const contentDir = path.join(process.cwd(), 'content', 'docs')
 
   // Build llms-full.txt following llmstxt.org format
@@ -54,9 +53,10 @@ This document contains the full content of all documentation pages for AI consum
     // Try to read the raw MDX content
     // Page slugs map to file paths: /docs/foo/bar -> content/docs/foo/bar.mdx
     const slugPath = page.slugs.join('/')
-    const mdxPath = slugPath
-      ? path.join(contentDir, `${slugPath}.mdx`)
-      : path.join(contentDir, 'index.mdx')
+    const candidates = slugPath
+      ? [path.join(contentDir, `${slugPath}.mdx`), path.join(contentDir, slugPath, 'index.mdx')]
+      : [path.join(contentDir, 'index.mdx')]
+    const mdxPath = candidates.find((p) => fs.existsSync(p)) ?? candidates[0]
 
     try {
       if (fs.existsSync(mdxPath)) {

@@ -1,34 +1,31 @@
 # foodies-docs
 
-Documentation for my project
+Public documentation site for **Foodies**, an AI food-ordering assistant whose taste profile travels across
+restaurants. It covers the scenarios, what actually happened during the build, and how everything works.
+It was written for reviewers and their AI assistants.
 
-## Getting Started
+- Live docs: https://foodies-docs.vercel.app (AI-friendly: `/llms.txt`, `/llms-full.txt`)
+- App: https://foodies-taste.vercel.app (credentials are provided privately with the submission)
+- Code: [foodies-db](https://github.com/Mateeb11/foodies-db) → [foodies-core](https://github.com/Mateeb11/foodies-core) →
+  [foodies-agent](https://github.com/Mateeb11/foodies-agent) → [foodies-web](https://github.com/Mateeb11/foodies-web)
 
-```bash
-# Install dependencies
+Built with [Unmint](https://github.com/gregce/unmint) (Next.js + Fumadocs). Mermaid diagrams are rendered
+from fenced `mermaid` blocks (`remarkMdxMermaid` + a small client component).
+
+## Run locally
+
+```sh
 npm install
-
-# Start development server
-npm run dev
+npm run dev     # http://localhost:3000
+npm run build
 ```
 
-Your docs will be available at [http://localhost:3000](http://localhost:3000)
+Content lives in `content/docs/*.mdx`; navigation is in `content/docs/meta.json`. Screenshots are in
+`public/screenshots/`.
 
-## Project Structure
+## Rules
 
-```
-├── app/                  # Next.js app directory
-├── content/
-│   └── docs/            # Your documentation (MDX files)
-├── lib/
-│   └── theme-config.ts  # Site configuration
-└── public/              # Static assets
-```
+- No credentials anywhere.
+- Run `scripts/check-names.sh` before every commit.
 
-## Writing Documentation
-
-Add MDX files to `content/docs/` to create new pages. The sidebar navigation is automatically generated based on your file structure.
-
-## Built with Unmint
-
-This documentation site was created with [Unmint](https://github.com/gregce/unmint), a free and open-source documentation system.
+Deployed on Vercel; pushes to `main` deploy to production.

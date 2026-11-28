@@ -1,0 +1,33 @@
+---
+title: Limitations & next steps
+description: An honest list of what Foodies does not do yet, and what I would build next with more time.
+---
+
+<Info>
+**Summary.** The main risks are: memory capture depends on the model calling a tool, matching is token/synonym based rather than semantic, the free hosting tier has cold starts and little memory, and the menu and allergen data are curated demo data. Everything below is known and was chosen on purpose for a one-day scope.
+</Info>
+
+## Known limitations
+
+| Area | Limitation |
+|---|---|
+| Memory capture | Preferences are saved only when the model calls `remember_preference`. The evals measure this (15/15 runs) and also check that it doesn't store too much, but it is still prompt-driven |
+| Matching | Subjects and search use tokens plus a small synonym table ("cilantro" → coriander, Arabic forms), not semantic similarity. "chilli" vs "spicy" style gaps are possible |
+| Model phrasing | Flash-Lite sometimes paraphrases a tool's reason instead of quoting it (Reem), and once named a dish that doesn't exist in Arabic prose. Cards stay grounded either way |
+| Policy | It is a prompt, not a guarantee. Safety-critical rules are backed up in code (allergen filter, no `confirm_order` with GenUI, RLS), but someone determined can still get an off-topic sentence out of it |
+| Hosting | Render free tier: cold starts of up to about a minute; a 512 MB instance where LiteLLM + ADK alone use about 370 MB |
+| Sessions | Long conversations replay the whole ADK session; no event compaction yet |
+| Multi-instance | Settings are cached per process, so with several instances an admin change takes up to 30 s to reach each one |
+| Scale | Filtering, search and geo maths run in Python over a whole menu. That is fine for about 15 items per restaurant, not for a large catalogue |
+| Data | Kitchen status is simulated from time since confirmation. Allergen data is curated demo data, which is why the agent tells users to confirm with the restaurant |
+| UI | The admin console is English only. A stream that drops mid-reply is not resumed (Retry). No pagination in admin lists |
+| Accounts | No sign-up. Demo accounts only |
+
+## Next steps (in priority order)
+
+1. **Consent and data rights:** export and delete for the whole profile, and per-purpose consent before any profile insight is shared (see the [FAQ](/docs/faq#pdpl-and-consent)).
+2. **A post-turn preference extractor:** a cheap model proposes preferences the main model missed, for the user to confirm. This addresses the biggest remaining memory risk.
+3. **Semantic matching for subjects:** embeddings used to *match* free-text subjects to menu terms, while structured rows stay the store of record.
+4. **Push hard filters into SQL** and add Postgres full-text/trigram search for large menus.
+5. **Event compaction** for long sessions, and a paid instance to remove cold starts.
+6. **Online quality signals:** 👍/👎 rate per model and persona setting, and the eval safety checks run on a sample of live turns.

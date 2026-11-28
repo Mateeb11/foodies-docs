@@ -1,11 +1,11 @@
-import { source } from '@/lib/docs-source'
+import { getOrderedPages } from '@/lib/ordered-pages'
 import { siteConfig, getSiteUrl } from '@/lib/theme-config'
 
 export const dynamic = 'force-static'
 
 export async function GET() {
   const baseUrl = getSiteUrl()
-  const pages = source.getPages()
+  const pages = getOrderedPages()
 
   // Build llms.txt following llmstxt.org format
   let content = `# ${siteConfig.name}

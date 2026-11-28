@@ -1,0 +1,104 @@
+---
+title: Memory & recommendations
+description: How Foodies stores taste (preferences that supersede, orders, per-dish ratings, taste_affinity) and how recommendations are scored deterministically, with a worked example.
+---
+
+<Info>
+**Summary.** Memory is **structured rows, not embeddings**. There are three kinds. (1) **Stated preferences**, which are superseded rather than overwritten. (2) **Orders**, with name and price snapshots. (3) **Per-dish ratings**. A database view, `taste_affinity`, turns these into scores per attribute (dish family, cuisine, tags, spice), weighted by how recent they are. Recommendations come from a pure function: hard safety filters first, then a weighted score, then one human-readable reason. The `dish_family` attribute is what makes taste portable between restaurants.
+</Info>
+
+## The memory model
+
+```mermaid
+flowchart TB
+  subgraph Stated["Stated in chat (tool calls)"]
+    P["user_preferences<br/>kind · subject · value · strength · evidence<br/>status: active / superseded / retracted"]
+  end
+  subgraph Behaviour["Behaviour (button presses)"]
+    O["orders + order_items<br/>name & price snapshots"]
+    R["ratings<br/>1–5★ per dish, only when served"]
+  end
+  P -- "likes / dislikes / cuisine" --> TA["taste_affinity view<br/>per user × attribute, recency-weighted"]
+  O --> TA
+  R --> TA
+  P -- "allergy · diet · budget · spice<br/>(hard constraints)" --> SC["scoring.recommend()<br/>in foodies-core"]
+  TA --> SC
+  SC --> OUT["ranked picks + one-line reason<br/>+ hidden groups with reasons"]
+```
+
+### Preferences: supersede, never overwrite
+
+- Kinds: `allergy`, `diet`, `like`, `dislike`, `budget`, `spice`, `cuisine`, `other`. A strength runs from −2 to +2, and an optional value holds things like a spice level of 0–3 or a budget in SAR.
+- **At most one active row per (user, kind, subject).** A new value inserts a row and marks the old one `superseded`, pointing at the replacement. That gives both correctness and an audit trail, e.g. "spice 2 → replaced by spice 3".
+- Restating the same thing does nothing. "Forget that I'm vegetarian" **retracts** the row.
+- A `like` and a `dislike` of the same subject cannot both be active. Saving one retracts the other. A tester found this bug ("I'm fine with mushrooms now").
+- **Cutting a food out** ("I've gone dairy-free") is stored as a −2 dislike. That hides every dish whose ingredients *or allergens* list it. Allergens were added after a safety bug that testers found.
+- **One-off wishes are not stored** ("not very hungry today", "nothing spicy for once").
+
+![The user-facing memory drawer](/screenshots/layla-memory-drawer.png)
+
+### Behavioural memory: orders and ratings
+
+- Order lines snapshot name and price, so menu changes never rewrite history.
+- Ratings are per dish, 1–5★ with an optional comment, and allowed only once the order is served.
+
+### `taste_affinity`: turning history into a portable profile
+
+For each rating, the view emits a signal for the dish's **dish family, cuisine, spice level and every tag**:
+
+```text
+signal = (stars − 3) / 2 × exp(−age_days / 45)        # half-life ≈ 31 days
+unrated confirmed line   → +0.25 (decayed)
+active like / dislike / cuisine preference → strength / 2 (no decay)
+```
+
+Allergy, diet, budget and spice are **hard constraints** read straight from preferences, not affinities. Spice affinity is counted only for starters and mains. Without that rule, drinks and sides (all spice 0) made spice lovers look as if they preferred mild food. That was a fix made during integration.
+
+## How a recommendation is scored
+
+`scoring.recommend()` in foodies-core is pure and deterministic, and unit-tested against every persona.
+
+<Steps>
+  <Step title="Hard filter (never shown)">
+    Unavailable items, any allergen the user has, items outside their diet (vegetarian / vegan / pescatarian), and items containing a −2 dislike. They are reported as **hidden groups with a reason**, and the reply says so: *"I left out 2 dishes that contain peanuts."*
+  </Step>
+  <Step title="Score the rest">
+    ```text
+    score = 3.0·A[dish_family] + 1.0·A[cuisine] + 0.5·Σ A[tag] (4 strongest) + 0.5·A[spice level]
+          + 1.5·Σ strength/2 for liked/disliked subjects in the item's ingredients/tags/family/category
+          + 2.0 if the request text matches the item
+          − 1.0 per spice level above the user's max
+          − 2.0 if a main is over the user's budget
+    ```
+    Ties go to mains, then the cheaper dish, then by name.
+  </Step>
+  <Step title="Explain with one reason">
+    The first rule that applies wins: same dish rated before → same dish family as a dish rated 4★ or more (another restaurant preferred) → shares a protein or flavour tag with a loved dish → a stated like → matches the request → a cuisine they enjoy → "A popular main that fits your preferences." **Warnings** cover spice over the limit, over budget, or a family they rated 2★ or less.
+  </Step>
+</Steps>
+
+The model **relays** the reason (and translates it into Arabic when needed). It never makes reasons up.
+
+## Worked example: Layla at Tandoor House
+
+**What Foodies knows about Layla** (from her real sessions): she rated the **Butter Chicken 5★ at Spice Route** ("Perfect: creamy and rich"), likes butter chicken, wants spice at level 3 (superseded from medium), dislikes mushroom, and has a strong Indian-cuisine affinity. She has **never ordered at Tandoor House.**
+
+**At Tandoor House**, the menu has Murgh Makhani with `dish_family = butter_chicken`, the same family as Spice Route's Butter Chicken.
+
+| Step | Murgh Makhani | Typical other main (e.g. Lamb Korma) |
+|---|---|---|
+| Hard filter | passes (no allergy or diet on file) | passes |
+| `3.0·A[dish_family]` | **high**: family `butter_chicken` carries the 5★ rating and the stated like | 0, since she never rated that family |
+| `1.0·A[cuisine]` | Indian affinity, positive | same |
+| Tags (creamy, curry, chicken…) | positive, shared with loved dishes | partly |
+| Spice / budget penalties | none | none |
+| **Rank** | **1** | lower |
+| **Reason** | *"You rated the Butter Chicken at Spice Route 5★, and this is the closest match here."* | "You've enjoyed Indian food before." |
+
+**Cold start** (the same menu ranked for an empty user): Murgh Makhani comes **5th**. With Layla's profile it comes **1st**, with a reason she can check. That comparison is the core metric of Part 2. All five personas are in the ranking table on [Validation](/docs/validation).
+
+![Admin view of Layla's profile: preferences with superseded history, affinities, orders and ratings](/screenshots/admin-user-profile.png)
+
+<Note>
+This admin screenshot was taken on the original seed data, before the tester round rebuilt the personas' history. The layout and the supersede history look the same today. Only the exact rows differ.
+</Note>

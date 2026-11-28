@@ -1,0 +1,41 @@
+---
+title: Admin console
+description: What the platform admin sees (Overview, Settings, Conversations, Feedback, Users with AI summaries) and why the admin cannot chat.
+---
+
+<Info>
+**Summary.** `admin@foodies.demo` lands on `/admin` and **cannot chat**: diners chat, admins manage. The console shows platform numbers, runtime agent settings, every conversation with its tool calls, all 👍/👎 feedback, and each user's profile, including superseded preference history and an AI-written summary.
+</Info>
+
+## Overview
+
+KPI tiles: users, conversations, orders served, revenue, average order value, average dish rating, % helpful. Below them are top restaurants, dishes and cuisines, **"What users want"** (allergies, diets, likes, dislikes, spice, budget across profiles), **memory health** (preferences stored, % superseded) and recent activity. On the demo data that is about 7 diners, 22 conversations, 17 orders served, 1,301 SAR, 48 ratings averaging ★4.3, and 51 feedback votes at 80% helpful.
+
+![Admin overview](/screenshots/admin-overview-light.png)
+
+## Settings
+
+Provider, model, reasoning, GenUI and persona. See [Settings, models & security](/docs/settings-and-security). A useful test: set a provocative persona, chat as a diner, and see that the fixed policy still holds. **Restore the defaults afterwards** (OpenRouter · Gemini Flash-Lite · low · thinking off · GenUI on · default persona).
+
+## Conversations
+
+Each transcript shows the rendered cards, the **tool calls** (collapsible JSON) and the raw reply. This is the quickest way to check that a card's reason came from the `recommend` tool and not from the model.
+
+![Admin transcript with tool calls](/screenshots/admin-transcript.png)
+
+## Feedback
+
+Helpful %, totals, and every rating with an All / 👍 / 👎 filter. Each item links to its conversation. Excerpts show the prose the user saw. The 10 👎 comments from testers were real product signals, and several became fixes.
+
+![Feedback page](/screenshots/admin-feedback.png)
+
+## Users → profile
+
+Active preferences, plus the **history of superseded and retracted rows** ("2/3 → replaced by 3/3"), learned affinities, orders with per-dish ratings, conversations, and an **AI-generated taste summary** (date, model, Regenerate).
+
+## Try this
+
+1. Overview → click a name under "What users want" → profile.
+2. Users → Faisal: `spice` mild → medium superseded, and `dislike dairy (−2)`.
+3. Feedback → filter 👎 → open a conversation.
+4. Try opening `/` as the admin. You are redirected to `/admin`, and the API would return `403 admin_cannot_chat`.

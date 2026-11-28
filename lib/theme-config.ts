@@ -7,32 +7,34 @@
 
 export const siteConfig = {
   // Site metadata
-  name: 'foodies-docs',
-  description: 'Documentation for my project',
-  url: 'https://docs.example.com',
+  name: 'Foodies Docs',
+  description:
+    'How Foodies works: an AI food-ordering assistant whose taste profile travels across restaurants. Scenarios, architecture, memory, validation and the build journal.',
+  url: 'https://foodies-docs.vercel.app',
 
   // Logo configuration
   logo: {
     src: '/logo.svg',
-    alt: 'Unmint',
-    width: 40,
-    height: 40,
+    alt: 'Foodies',
+    width: 32,
+    height: 32,
   },
 
   // Navigation links
   links: {
-    github: 'https://github.com/your-org/your-repo',
-    discord: 'https://discord.gg/your-invite',
-    twitter: 'https://twitter.com/yourhandle',
-    support: 'mailto:support@example.com',
+    github: 'https://github.com/Mateeb11/foodies-docs',
+    discord: '',
+    twitter: '',
+    support: '',
   },
 
   // Footer configuration
   footer: {
-    copyright: '© 2025 Your Company. All rights reserved.',
+    copyright: 'Foodies: an AI engineer take-home project. Restaurants and personas are fictional.',
     links: [
-      { label: 'Website', href: 'https://example.com' },
-      { label: 'GitHub', href: 'https://github.com/your-org' },
+      { label: 'Live app', href: 'https://foodies-taste.vercel.app' },
+      { label: 'Agent API', href: 'https://foodies-agent.onrender.com/health' },
+      { label: 'GitHub', href: 'https://github.com/Mateeb11/foodies-agent' },
     ],
   },
 }
@@ -40,17 +42,15 @@ export const siteConfig = {
 export const themeConfig = {
   // Primary accent color - used for active states, links, highlights
   colors: {
-    // Light mode
     light: {
-      accent: '#0891b2',        // Primary accent color
+      accent: '#c2410c',
       accentForeground: '#ffffff',
-      accentMuted: 'rgba(8, 145, 178, 0.1)',
+      accentMuted: 'rgba(194, 65, 12, 0.1)',
     },
-    // Dark mode
     dark: {
-      accent: '#22d3ee',        // Brighter for dark backgrounds
-      accentForeground: '#0f172a',
-      accentMuted: 'rgba(34, 211, 238, 0.1)',
+      accent: '#fb923c',
+      accentForeground: '#1c1917',
+      accentMuted: 'rgba(251, 146, 60, 0.12)',
     },
   },
 
@@ -68,13 +68,10 @@ export const themeConfig = {
 
   // OG Image generation settings
   ogImage: {
-    // Gradient background (CSS gradient string)
-    gradient: 'linear-gradient(135deg, #ffffff 0%, #e0f7fa 50%, #67e8f9 100%)',
-    // Text colors
-    titleColor: '#0f172a',
-    sectionColor: '#0891b2',
-    // Logo URL (absolute URL required for OG images)
-    logoUrl: 'https://example.com/logo.png',
+    gradient: 'linear-gradient(135deg, #ffffff 0%, #ffedd5 50%, #fdba74 100%)',
+    titleColor: '#1c1917',
+    sectionColor: '#c2410c',
+    logoUrl: 'https://foodies-docs.vercel.app/logo.svg',
   },
 }
 

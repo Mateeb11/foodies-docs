@@ -49,9 +49,9 @@
   --ring: oklch(0.708 0 0);
 
   /* Brand accent colors - customize these for your brand */
-  --accent: #0891b2;
+  --accent: #c2410c;
   --accent-foreground: #ffffff;
-  --accent-muted: rgba(8, 145, 178, 0.1);
+  --accent-muted: rgba(194, 65, 12, 0.1);
 }
 
 .dark {
@@ -73,9 +73,9 @@
   --ring: oklch(0.556 0 0);
 
   /* Brand accent colors - brighter for dark mode */
-  --accent: #52b2c9;
-  --accent-foreground: #0f172a;
-  --accent-muted: rgba(34, 211, 238, 0.1);
+  --accent: #fb923c;
+  --accent-foreground: #1c1917;
+  --accent-muted: rgba(251, 146, 60, 0.12);
 }
 
 @layer base {

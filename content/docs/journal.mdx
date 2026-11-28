@@ -1,0 +1,88 @@
+---
+title: Build journal
+description: What actually happened. The phases of a contract-first multi-agent build, the incidents (memory leak → 502s, password rotation), the 8 bugs real testers found, and the decisions that changed along the way.
+---
+
+<Info>
+**Summary.** Foodies was built in one day using **contracts first, then parallel build agents**. One written contract per product (database, core, agent API, web/GenUI), a shared progress log, and one AI coding agent per repo. After integration came three hardening rounds: a reliability incident (**502s from a memory leak on a 512 MB instance**), a security round (**password rotation**, admins can't chat), and a **real-tester round that found 8 bugs**, including one food-safety bug. All of them were fixed and re-tested.
+</Info>
+
+## How the build was organised
+
+- **Contracts as the source of truth.** `00-overview` (architecture, rules, personas), then `01-database`, `02-core`, `03-agent-api` and `04-web-genui`. If a contract was wrong, the agent had to fix the contract and log the change, not quietly diverge.
+- **One agent per repo**, working in dependency order (db → core → agent → web). The web was built against a mock API so it didn't have to wait for the agent.
+- **Hard rules for every repo:** a name check script before every commit, no secrets, no absolute local paths, a secret scan before every push.
+
+## Phases
+
+| Phase | Scope | Outcome |
+|---|---|---|
+| 0 | Infrastructure & contracts | Supabase project, 4 repos, contracts |
+| 1 | foodies-db | Schemas, RLS, RPCs, Vault, views, seed, **142 pgTAP tests** |
+| 2 | foodies-core | Models, Protocols, Supabase repo, scoring, services; all 5 persona demos reproduce on the real seed |
+| 3 | foodies-agent | FastAPI + ADK + LiteLLM, 13 tools, SSE chat, admin endpoints, policy, Render deploy |
+| 4 | foodies-web | Chat, GenUI library + prompt, memory drawer, Arabic/RTL, admin, Vercel deploy |
+| 4a | Evals | HTTP eval suite: grounding, allergen safety, memory, evolving preferences, isolation, cross-restaurant, policy, ordering, Arabic |
+| 4b | Reliability | Root cause of the 502s, latency halved (below) |
+| 5 | Integration | End-to-end browser run of every persona demo; fixes for stale carts, the picker, spice affinity, overflow |
+| 6 | Final review | Compliance checks, gitleaks over full history, menu minimums verified on the live DB |
+| 7 | Feedback + Overview | Real 👍/👎 from personas; new admin Overview page (core → agent → web) |
+| 8 | Polish + Flash-Lite evals | Fixes from tester reports, evals on the default model, clean demo reset |
+
+## Incident: 502s under load (memory leak)
+
+**Symptom.** During an eval run with parallel conversations, the agent returned 502s. Render's memory graph was pinned at the 512 MB limit, the health check timed out, and the instance restarted (about 45 s on 0.1 CPU).
+
+**Root cause.** Every request built a **new Supabase client**: two HTTP clients with their own TLS contexts that were never closed. Under load, around 70 TLS contexts were alive at once.
+
+**Fixes.**
+- One shared HTTP/2 client for all database requests.
+- `recommend` / `search_menu` accept the restaurant name, which cuts each turn from **4 → 2 model round trips**.
+- The taste profile is loaded once per turn, and reads run concurrently.
+- At most 4 model turns run at once; the rest wait with keep-alive pings instead of piling up memory.
+- Allocator and LiteLLM settings that reduce baseline memory, plus a warm-up at startup.
+
+| | Before | After |
+|---|---|---|
+| Warm turn (done) | 9.6–10.6 s | 4.7–5.8 s |
+| First turn after deploy | 23.9 s | 9.8 s |
+| Memory under load | pinned at the limit (537 MB) | flat at ~411 MB |
+| 4 and 8 parallel turns | 502s | all 200 |
+
+## Incident: the demo password was public
+
+The original shared demo password was in the local seed and scripts, so it was in git history. All eight hosted accounts were rotated to a **new private password**, and each one was checked (new password works, old password fails). Scripts now read it from the environment. Credentials are provided privately with the submission.
+
+## The real-tester round: 8 bugs found and fixed
+
+Evals only find what you think to test, so testers used the **live product**: 145 user turns (33 in Arabic or mixed), the five personas' histories built only through the product, and a 14-case memory matrix on the empty accounts.
+
+| # | Bug | Fix |
+|---|---|---|
+| 1 | The reply appeared twice (a placeholder draft and then the real one were concatenated) | Keep only the last reply segment that carries a UI block |
+| 2 | An OrderCard with an **invented id**, and no cart behind it | OrderCard ids are checked after each turn; an unknown id makes the model run again and build the real cart |
+| 3 | `search_menu` silently dropped allergen dishes, so the model said a dish "doesn't exist" | Hidden dishes are returned with a reason |
+| 4 | **Safety:** "I've gone dairy-free" matched only ingredients, so a dish listing dairy as an *allergen* was recommended as dairy-free | Core: a −2 dislike also hides dishes whose **allergens** list it. The eval safety audit now checks this on every turn |
+| 5 | A like and a dislike of the same subject both active | Saving one retracts the other |
+| 6 | Arabic "الكزبرة" saved as "cilantro", but menus say "coriander", so nothing was hidden | Synonym mapping, including Arabic forms |
+| 7 | "X is my comfort food" not remembered | Policy: a favourite or comfort food is a lasting like |
+| 8 | Admin summary said "prefers mild spice (level 3)" | Spice levels are labelled in the summary input; summaries regenerated |
+
+**Polish pass afterwards:**
+- Prose was inventing colour ("bone-in", "ask them to hold the cheese"). A new grounding rule says a dish is described only with menu fields, and "the menu doesn't say" is an acceptable answer.
+- Stars tapped on a card now reach the model on the next turn.
+- Stale quick replies under old cards are hidden.
+- A named hidden dish always comes with its reason.
+
+## Decisions that changed along the way
+
+| Was | Became | Why |
+|---|---|---|
+| Admin could also chat | **Admins cannot chat** (403) | Keeps admin traffic out of memory and metrics; clear roles |
+| Default model Gemini Flash | **Gemini Flash-Lite** default, Flash as an option | About a third faster and much cheaper; its misses are wording, not safety |
+| Short persona in the seed | Full brand persona as the **column default** (English + Saudi Arabic voice) | One source of truth for the persona |
+| Formal Arabic | **Saudi dialect** in UI and replies | A third of tester turns were Arabic or mixed |
+| 4 tool round trips per "I'm at X" | `recommend(restaurant=…)` | Latency |
+| Spice affinity from every dish | Only starters and mains | Drinks and sides made spice lovers look mild |
+| Earlier drafts stayed open | `propose_order` cancels older drafts in the chat | A stale OrderCard could confirm an outdated cart |
+| Seeded stub history | **Real tester history** exported as demo data | Honest demo; old chats can be continued |

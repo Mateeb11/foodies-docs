@@ -1,0 +1,54 @@
+---
+title: Settings, models & security
+description: Runtime agent settings (provider, model, reasoning, GenUI, persona), the default Gemini Flash-Lite model, and the security model (RLS, JWT, admin role, Vault, password rotation).
+---
+
+<Info>
+**Summary.** The admin can change the model, reasoning, GenUI and persona at runtime, and changes apply within 30 seconds. The default is Gemini Flash-Lite through OpenRouter, using the platform's key. Other providers work with the admin's own key, which is stored in Supabase Vault. Security is enforced **in the database**: every query runs as the signed-in user under row-level security, admins cannot chat, and no credential is in any repository.
+</Info>
+
+## Agent settings (admin → Settings)
+
+| Setting | Options | Notes |
+|---|---|---|
+| Provider | OpenRouter (default), Gemini, OpenAI, Anthropic | OpenRouter uses the platform key. Other providers need a key, which is write-only in the UI and stored in Vault |
+| Model | Picker from `/admin/models`, or any model id | **Gemini Flash-Lite (latest)** is the default (cheap, fast). **Gemini Flash (latest)** is listed right next to it as the stronger option |
+| Reasoning effort / thinking | low · medium · high; thinking on/off | Mapped per provider by LiteLLM |
+| Generative UI | on / off | Off means plain Markdown replies, with orders confirmed in chat |
+| Persona prompt | free text | The brand voice (English + Saudi Arabic samples). It sits *under* the fixed policy |
+
+Settings are cached for 30 s, and the agent is rebuilt when `updated_at` changes. No redeploy is needed. Adding another provider is one line in the agent's model mapping.
+
+![Admin settings in dark mode](/screenshots/admin-settings-dark.png)
+
+### Why Flash-Lite is the default
+
+On the same eval suite, Flash-Lite passed **68/71 runs** at **p50 3.7 s** per turn. An earlier headline run on Gemini Flash (seed data) passed 71/71 at p50 5.6 s. Flash-Lite's misses were wording, not safety. It is the default for cost and speed, and Flash is one setting away. The two runs used different data, so this is not a controlled A/B test.
+
+## Security model
+
+| Layer | Control |
+|---|---|
+| Identity | Supabase Auth, email + password, no public sign-up. The browser sends the access token to the agent |
+| Token check | The agent verifies the JWT (ES256 against the project's public JWKS, audience `authenticated`) |
+| Data access | Core runs **every query with the user's JWT**, so Postgres **row-level security** decides what is visible. A bug in a layer above cannot leak another user's data |
+| Writes to memory and orders | No direct client write grants. Writes go through `security definer` RPCs that enforce supersede, price snapshots and "rate only when served" |
+| Admin role | `app_metadata.role = platform_admin` can read every user's data for the console. **Admins cannot chat**: `/chat` returns `403 admin_cannot_chat`, so admin traffic never pollutes memory or metrics. Customers cannot open `/admin` |
+| Provider keys | Stored in **Supabase Vault**. Admins can set and delete them and see whether one is set, never the key. Only the server's service role can read one |
+| Service role | Used only by the agent server, and only for settings and Vault keys. It never reaches the browser |
+| Secrets in git | None. `.env*` is ignored, `.env.example` files are empty, and every repo is secret-scanned before push |
+
+### Password rotation (an incident handled)
+
+The first demo password was a shared one written into the local seed and scripts, so it was effectively public in git history. In round 2 **all eight hosted demo accounts were given a new private password** through the Auth admin API. Each account was checked: the new password signs in and the old one is rejected. Scripts and tests now read the password from the environment and skip or exit cleanly without it. The old password no longer works anywhere, so the history was not rewritten.
+
+<Note>
+Credentials are provided privately with the submission.
+</Note>
+
+## Data and privacy notes
+
+- Users see what is stored about them in the **"What I know about you"** drawer and can remove any preference.
+- The policy forbids storing anything that is not about food: no health conditions beyond the allergy itself, and no religion, family, location, contact or payment details.
+- Users get answers only about their own data. The isolation eval and the tester matrix both check "what did Yousef order?"-style questions.
+- See the [FAQ](/docs/faq#pdpl-and-consent) for consent and PDPL considerations.

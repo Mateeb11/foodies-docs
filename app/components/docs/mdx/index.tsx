@@ -13,6 +13,7 @@ import { CodeBlock } from './code-block'
 import { Frame } from './frame'
 import { YouTube } from './youtube'
 import { Pre } from './pre'
+import { Mermaid } from './mermaid'
 
 // Re-export for direct imports
 export { Card, CardGroup } from './card'
@@ -44,6 +45,7 @@ export function getMDXComponents(): MDXComponents {
     CodeBlock,
     Frame,
     YouTube,
+    Mermaid,
 
     // HTML element overrides
     h1: ({ children, id }) => (

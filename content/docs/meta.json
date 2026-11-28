@@ -1,13 +1,18 @@
 {
-  "title": "Documentation",
+  "title": "Foodies",
   "pages": [
     "index",
-    "quickstart",
-    "---Getting Started---",
-    "components",
-    "theming",
-    "---Guides---",
-    "deployment",
-    "customization"
+    "---The project---",
+    "challenge",
+    "how-it-works",
+    "settings-and-security",
+    "memory",
+    "---Scenarios---",
+    "scenarios",
+    "---Evidence---",
+    "journal",
+    "validation",
+    "limitations",
+    "faq"
   ]
 }

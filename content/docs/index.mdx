@@ -1,91 +1,76 @@
 ---
-title: Welcome to Unmint
-description: A free, open-source Mintlify-style documentation system
+title: Overview
+description: Foodies is an AI food-ordering assistant for a platform of restaurants. Its taste memory follows each diner from one restaurant to the next.
 ---
 
-Welcome to **Unmint** — a beautiful, customizable documentation system built with [Next.js](https://nextjs.org), [Fumadocs](https://fumadocs.vercel.app), and more (see [Built With](#built-with) below).
+<Info>
+**In one paragraph.** Foodies is a chat assistant that helps diners choose and order food. It runs across a *platform* of ten fictional restaurants in Riyadh, not just one. The baseline from the assignment is all there: it learns preferences from normal conversation, recommends only real menu items, remembers across conversations, handles changes of mind and keeps users apart. For Part 2 I built a **taste profile that travels between restaurants**. If you rated the Butter Chicken 5★ at *Spice Route*, then at *Tandoor House* the top pick is the Murgh Makhani, with a reason you can check: *"You rated the Butter Chicken at Spice Route 5★, and this is the closest match here."*
+</Info>
 
-<CardGroup cols={2}>
-  <Card title="Quick Start" icon="rocket" href="/docs/quickstart">
-    Get up and running with Unmint in under 5 minutes.
-  </Card>
-  <Card title="Components" icon="code" href="/docs/components">
-    Explore all the MDX components available out of the box.
-  </Card>
-  <Card title="Theming" icon="gear" href="/docs/theming">
-    Customize colors, fonts, and branding to match your project.
-  </Card>
-  <Card title="Deployment" icon="rocket" href="/docs/deployment">
-    Deploy your docs to Vercel, Netlify, or any static host.
-  </Card>
-</CardGroup>
+## Try it
 
-## What is Unmint?
-
-Unmint is a **free and open-source** alternative to paid documentation platforms like Mintlify. It provides:
-
-- **Beautiful out-of-the-box styling** that looks professional without customization
-- **Full MDX support** with pre-built components (cards, callouts, tabs, steps, etc.)
-- **Built-in search** powered by Fumadocs
-- **Dynamic OG images** generated automatically for social sharing
-- **Dark mode** with seamless theme switching
-- **Easy customization** through a simple theme configuration file
-
-<Tip>
-Unmint is designed to be forked and customized. All the code is yours to modify.
-</Tip>
-
-## Why Unmint?
-
-| Feature | Unmint | Typical SaaS |
-|---------|--------|--------------|
-| Cost | Free | $50-500/mo |
-| Customization | Full control | Limited |
-| Data ownership | 100% yours | Hosted |
-| Self-hosted | Yes | No |
-| Open source | Yes | No |
-
-## Getting Started
-
-```bash
-# Clone the repository
-git clone https://github.com/gregce/unmint.git my-docs
-
-# Install dependencies
-cd my-docs
-npm install
-
-# Start development server
-npm run dev
-```
-
-Then open [http://localhost:3000](http://localhost:3000) to see your docs.
-
-## Built With
-
-Unmint is built on top of excellent open-source projects:
-
-<CardGroup cols={2}>
-  <Card title="Fumadocs" href="https://fumadocs.vercel.app">
-    The documentation framework powering search, MDX processing, and content management.
-  </Card>
-  <Card title="Next.js" href="https://nextjs.org">
-    The React framework for production-grade web applications.
-  </Card>
-  <Card title="Tailwind CSS" href="https://tailwindcss.com">
-    A utility-first CSS framework for rapid UI development.
-  </Card>
-  <Card title="Shiki" href="https://shiki.style">
-    Beautiful syntax highlighting powered by the same engine as VS Code.
-  </Card>
-  <Card title="next-themes" href="https://github.com/pacocoursey/next-themes">
-    Perfect dark mode with zero flash and system preference detection.
-  </Card>
-  <Card title="React" href="https://react.dev">
-    The library for building user interfaces.
-  </Card>
-</CardGroup>
+| What | Where |
+|---|---|
+| Web app (chat + admin console) | [foodies-taste.vercel.app](https://foodies-taste.vercel.app) |
+| Agent API (health check) | [foodies-agent.onrender.com/health](https://foodies-agent.onrender.com/health) |
+| Demo accounts | `layla@`, `omar@`, `noura@`, `faisal@`, `reem@`, `hana@`, `yousef@` and `admin@foodies.demo` |
 
 <Note>
-Unmint is fully open source under the MIT license. Feel free to use it for personal or commercial projects.
+Credentials are provided privately with the submission. They are not in these docs or in any repository.
 </Note>
+
+<Warning>
+The agent runs on Render's free tier, which sleeps when idle. After a quiet period the first request can take up to a minute. The app shows a "waking up" note and retries on its own.
+</Warning>
+
+## The five repositories
+
+| Repo | Role |
+|---|---|
+| [foodies-db](https://github.com/Mateeb11/foodies-db) | Postgres schema, row-level security, RPCs, seed (10 restaurants, about 140 dishes), pgTAP tests |
+| [foodies-core](https://github.com/Mateeb11/foodies-core) | Python domain library: models, repository interfaces, deterministic scoring, services. No LLM and no web code |
+| [foodies-agent](https://github.com/Mateeb11/foodies-agent) | Google ADK agent behind a FastAPI + SSE API, the fixed policy, 13 tools over core, the eval suite |
+| [foodies-web](https://github.com/Mateeb11/foodies-web) | React chat with generative UI (OpenUI), Arabic/RTL, light/dark mode, admin console |
+| [foodies-docs](https://github.com/Mateeb11/foodies-docs) | This site |
+
+```mermaid
+flowchart LR
+  WEB["foodies-web<br/>React + OpenUI<br/>(Vercel)"] -- "HTTPS + SSE<br/>user JWT" --> AGENT["foodies-agent<br/>FastAPI + ADK + LiteLLM<br/>(Render)"]
+  AGENT -- "Python import" --> CORE["foodies-core<br/>rules + data access"]
+  CORE -- "PostgREST as the user (RLS)" --> DB[("foodies-db<br/>Supabase Postgres + Vault")]
+  AGENT -- LiteLLM --> LLM["LLM provider<br/>OpenRouter default"]
+```
+
+## The story in 60 seconds
+
+1. **Problem.** On a multi-restaurant platform, a per-restaurant memory starts from nothing at every new place. The more restaurants there are, the less any one of them knows about you.
+2. **Choice.** I made memory structured and portable. Stated preferences, orders and per-dish ratings feed one profile. A shared `dish_family` (Butter Chicken ↔ Murgh Makhani) carries taste from one menu to another.
+3. **Safety and grounding.** Code decides what is safe and why: allergen filters, scoring and the "why" line are all deterministic. The model decides what to say. Cards in the UI receive menu **ids**, never names or prices, so the model cannot invent a dish.
+4. **Evidence.** An eval suite runs real conversations over HTTP against the deployed agent: **68/71 runs** on the default Gemini Flash-Lite, **0 allergen or diet violations in 63 audited turns**, and a ranking table of "with profile vs cold start". Real testers used the live product for 145 turns. They found 8 bugs, and all 8 were fixed and re-tested.
+
+## How to read these docs
+
+<CardGroup cols={2}>
+  <Card title="The challenge" icon="rocket" href="/docs/challenge">
+    Requirements 2.1–2.6 mapped to evidence, and why I chose the portable taste profile.
+  </Card>
+  <Card title="How it works" icon="gear" href="/docs/how-it-works">
+    Architecture, one chat turn end to end, the order lifecycle, GenUI.
+  </Card>
+  <Card title="Memory & recommendations" icon="code" href="/docs/memory">
+    The memory model and the scoring, with a worked example.
+  </Card>
+  <Card title="Scenarios" icon="terminal" href="/docs/scenarios">
+    One page per demo account: what happened and what to try.
+  </Card>
+  <Card title="Build journal" icon="book" href="/docs/journal">
+    Phases, incidents, the bugs testers found, decisions that changed.
+  </Card>
+  <Card title="FAQ for reviewers" icon="plug" href="/docs/faq">
+    Short answers to the questions you are likely to ask.
+  </Card>
+</CardGroup>
+
+<Tip>
+**For AI assistants:** [`/llms.txt`](/llms.txt) indexes every page and [`/llms-full.txt`](/llms-full.txt) holds the full text of the site in one file.
+</Tip>

@@ -1,0 +1,14 @@
+{
+  "title": "Demo accounts",
+  "defaultOpen": true,
+  "pages": [
+    "index",
+    "layla",
+    "omar",
+    "noura",
+    "faisal",
+    "reem",
+    "new-users",
+    "admin"
+  ]
+}

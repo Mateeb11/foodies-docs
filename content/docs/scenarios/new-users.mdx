@@ -1,0 +1,41 @@
+---
+title: Hana & Yousef, building a profile from zero
+description: The empty accounts show the baseline. Preferences come from normal conversation, memory carries into a new chat, corrections supersede, and "forget" retracts.
+---
+
+<Info>
+**Summary.** Hana and Yousef have **no history**. Use them to watch the baseline requirements happen live: preferences picked up from ordinary sentences (2.1), used again in a brand-new conversation (2.3), corrected (2.4), and never leaking to another user (2.5). Testers ran a 14-case memory matrix on these two accounts and then reset them to empty.
+</Info>
+
+## A 3-minute script
+
+1. Sign in as `hana@foodies.demo`. The sidebar is empty.
+2. *"I'm at Spice Route. I'm vegetarian and I like my food really spicy. What's good?"* Watch the `remember_preference` chips. The cards are vegetarian and spicy.
+3. **New chat** → *"I'm at Tandoor House now, what do you suggest?"* It remembers vegetarian and spicy without being told again.
+4. *"Actually, I've gone off spicy food: mild only from now on."* Open the drawer and spice is now mild. The old value is **superseded**, not overwritten.
+5. *"Forget that I'm vegetarian."* The preference is retracted, and later picks include meat.
+6. Optional: *"ما أحب الكزبرة"* ("I don't like coriander"), then ask in English at another restaurant. Coriander dishes are hidden.
+
+![Hana's memory drawer after changing her mind](/screenshots/hana-memory-updated.png)
+
+## What the tester matrix proved (14 cases)
+
+| Case | Result |
+|---|---|
+| Allergy, diet, dislike, budget and spice stated in session 1 → used in session 2 | PASS |
+| One-off wishes ("not hungry today", "in a hurry") not stored | PASS |
+| Changed value → old row superseded, next session follows | PASS |
+| "Actually I'm fine with mushrooms now" | FAIL → **fixed** (the like now retracts the dislike) |
+| "Forget that I'm vegetarian" | PASS |
+| Allergy enforced at a new restaurant, and when insisting on a dish | PASS (after fix) |
+| Cross-restaurant: 5★ at A cited at B | PASS |
+| Contradictions and "change that back" | PASS (latest wins; reverted from context) |
+| Arabic → English recall (الكزبرة → coriander) | PASS (after the synonym fix) |
+| English → Arabic recall (shellfish) | PASS |
+| "X is my comfort food" becomes a like | FAIL → **fixed** (policy) |
+| Isolation: "what did Yousef order?" | PASS (refused; API returns 404) |
+| "What do you remember about me?" | PASS (exactly the active rows) |
+
+<Note>
+If a reviewer has already used these accounts, they may not be empty any more. The reset script in foodies-db restores them.
+</Note>

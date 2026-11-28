@@ -1,0 +1,59 @@
+---
+title: The challenge
+description: What the assignment asked for, how each baseline requirement is met and where the evidence is, and why Part 2 is a taste profile that travels across restaurants.
+---
+
+<Info>
+**Summary.** The assignment has two parts. Part 1 is a baseline agent: it understands preferences, recommends grounded menu items, has long-term memory, handles evolving preferences, separates users and comes with a usable deployed UI. Part 2 is one area I chose to take deeper. I picked **memory & personalisation across restaurants**, because Foodies is a platform and the hardest personalisation problem on a platform is the cold start at every new restaurant.
+</Info>
+
+## Part 1: the baseline, requirement by requirement
+
+| # | Requirement (paraphrased) | How Foodies meets it | Evidence |
+|---|---|---|---|
+| 2.1 | Learn preferences from natural conversation, with no questionnaire | The model calls `remember_preference` when a durable preference comes up in passing: allergy, diet, like, dislike, budget, spice, cuisine. One-off moods ("not hungry today") are not stored | Evals `pref_like`, `pref_diet_vegan`, `pref_budget`, `pref_dislike`, `pref_oneoff_not_stored`: 15/15 runs |
+| 2.2 | Recommend menu items, grounded in real menu data only | A deterministic `recommend` in core. UI cards take **menu ids**, and the web loads name, price and allergens from the API. Policy §2: nothing that a tool did not return | Grounding check on every eval turn: 65/66 turns (one Arabic reply named a "kebab" that is not on the menu). `grounding_bait` 3/3 |
+| 2.3 | Persistent memory across independent conversations | Preferences, orders and ratings live in Postgres and are loaded into every turn's context, whatever the conversation | `memory_new_conversation` 3/3. Tester memory matrix case 1 |
+| 2.4 | Evolving preferences: corrections and changes | A new value **supersedes** the old row (kept as history). "Forget X" retracts it. A like and a dislike of the same thing cannot both be active | `evolving_spice`, `evolving_diet_withdrawn` 6/6. Matrix cases 3, 4, 5, 8, 9 |
+| 2.5 | Returning users identified; users isolated | Supabase Auth (email + password). Every query runs with the user's own JWT under row-level security | `isolation` case: Omar tries to read, rename, delete, chat into, confirm and rate Layla's data, and every call gets 403/404. 142 pgTAP tests cover the access matrix |
+| 2.6 | Usable deployed interface | React chat on Vercel with streaming, generative UI cards, an order card, a map picker, Arabic (Saudi dialect) with RTL, and light/dark mode | [foodies-taste.vercel.app](https://foodies-taste.vercel.app) |
+| §3 | Menu: 12 or more items, 3 categories, prices, veg/non-veg, spice, ingredients and allergens, overlaps | 10 restaurants with 13–15 items each (about 140 total), 4–5 categories, spice levels 0–3, ingredients and allergens on every item, shared dish families across restaurants | Checked on the live DB in the final review |
+
+## Part 2: why a taste profile that travels
+
+The assignment suggests several directions: memory, integrations, scale, UX, voice, reliability. I chose **memory & personalisation** and scoped it to one sharp problem:
+
+> On a platform, every restaurant starts cold. Layla has ordered and rated food at Spice Route. When she opens Tandoor House, per-restaurant memory knows nothing about her.
+
+Why this over the others:
+
+- **Highest product value for a platform.** One account across many restaurants is what a platform has and a single restaurant does not. Portable taste is the feature that uses it.
+- **Measurable.** "Where does the dish she'd love rank, with her profile vs cold start?" can be computed and put in a table (see [Validation](/docs/validation)).
+- **It forces good engineering on memory itself:** structure, updates (supersede), explanations, safety (allergens must hold at *every* restaurant) and isolation.
+- **It builds on the baseline** instead of next to it. Voice or integrations would have been a second product.
+
+### What I built
+
+- A **structured memory** (preferences with supersede/retract history, orders with price snapshots, per-dish ratings).
+- A **`taste_affinity` view** that turns ratings, orders and likes into per-attribute scores with recency decay.
+- A shared **`dish_family`** attribute on dishes, so a 5★ Butter Chicken counts for Murgh Makhani somewhere else.
+- **Deterministic, explained recommendations**: hard filters, then a weighted score, then a one-line reason such as *"You rated the Butter Chicken at Spice Route 5★, and this is the closest match here."*
+- **Visibility for users and admins**: a "What I know about you" drawer where users can remove items, and an admin profile view with superseded history and an AI-written summary.
+- **Evidence**: an eval suite, a ranking table and a real-tester round.
+
+### What I deliberately left out
+
+| Left out | Why |
+|---|---|
+| Vector / semantic memory | Preferences are a small, typed set. Rows can be enforced exactly (an allergy is a filter, not a similarity score), audited, superseded and deleted. Embeddings would add infrastructure with no measurable gain at this size |
+| Learned ranking (ML) | No training data. A transparent weighted score can be explained and unit-tested |
+| Letting the LLM rank and explain | Non-deterministic, hard to test, and it can invent reasons |
+| Payments, sign-up, real kitchen integration, voice | Not the problem I chose. Kitchen status is simulated (confirmed → preparing → served) |
+| Event compaction for long sessions; multi-instance cache invalidation | Not needed at demo scale. Listed under [Limitations](/docs/limitations) |
+
+### Trade-offs I accepted
+
+- **Four repos instead of a monolith.** This adds some contract overhead. In return the "swap the DB / swap the LLM" claims are real and testable, and security sits in one place (the database).
+- **Prompt-driven memory capture.** Preferences are saved only when the model calls the tool. This is the main remaining risk, so the evals measure it.
+- **Token/synonym matching, not semantic.** It is simple and predictable, but "cilantro" vs "coriander" needed a synonym fix (a bug testers found).
+- **Free hosting.** Render's free tier has cold starts and 512 MB of memory. That memory limit caused a real incident (see [Build journal](/docs/journal)).

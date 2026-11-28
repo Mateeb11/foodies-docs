@@ -1,0 +1,36 @@
+---
+title: Scenarios overview
+description: The demo accounts, what each one shows, and what to try when you sign in as them.
+---
+
+<Info>
+**Summary.** Five personas carry **real history** that testers recorded on the live product over four weeks of simulated time: 22 conversations, 22 orders, 48 dish ratings and 51 thumbs up/down. Two accounts (Hana, Yousef) start **empty**, so you can watch a profile being built from zero. One admin account runs the console. Credentials are provided privately with the submission.
+</Info>
+
+| Account | Who | The one thing to try | Page |
+|---|---|---|---|
+| `layla@foodies.demo` | Spice lover; Butter Chicken 5★ at Spice Route | "I'm at Tandoor House, what should I get?" | [Layla](/docs/scenarios/layla) |
+| `omar@foodies.demo` | Vegetarian, peanut allergy, budget-minded, mixes Saudi Arabic | "I'm at Ember Burger Co., what should I get?" | [Omar](/docs/scenarios/omar) |
+| `noura@foodies.demo` | Coeliac (gluten-free), loves salmon | "What can I eat at Bella Napoli?" | [Noura](/docs/scenarios/noura) |
+| `faisal@foodies.demo` | Burgers and grills, went dairy-free | "Anything for me at Smash Lab?" | [Faisal](/docs/scenarios/faisal) |
+| `reem@foodies.demo` | Sweet tooth, writes in Saudi Arabic | "وش عندكم حلا في سيدار آند أوليف؟" | [Reem](/docs/scenarios/reem) |
+| `hana@`, `yousef@foodies.demo` | Empty profiles | State a preference, open a new chat, then change your mind | [New users](/docs/scenarios/new-users) |
+| `admin@foodies.demo` | Platform admin (cannot chat) | Overview → Users → Layla | [Admin](/docs/scenarios/admin) |
+
+## What to look for in any session
+
+- **Tool chips** while a reply streams (`recommend`, `remember_preference`…) show what the agent actually did.
+- **Cards** carry a one-line *reason*. Cross-restaurant reasons name the other restaurant and the stars.
+- **"I left out N dishes that contain …"** appears whenever the safety filter hid something.
+- **🧠 What I know about you** (top bar) lists active preferences. You can remove one, and the next reply respects it.
+- **العربية** switches the whole UI to Arabic with RTL. Replies come in Saudi dialect, and card reasons are translated.
+- **☀️/🌙** toggles light and dark.
+- **Order flow:** Order this → OrderCard → *Confirm* → Confirmed → Preparing → Served (about 30 s, simulated) → rate each dish.
+
+<Warning>
+The agent sleeps on Render's free tier when idle. The first request after a while can take up to a minute.
+</Warning>
+
+<Note>
+The hosted demo data can be reset to this exact state with a script in foodies-db (`scripts/reset-demo.sql`). If someone tested before you, the history may contain extra chats.
+</Note>

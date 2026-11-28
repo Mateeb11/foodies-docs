@@ -1,0 +1,36 @@
+---
+title: Layla, the spice lover
+description: Layla's history (Butter Chicken 5★ at Spice Route, spice medium → very hot) and the flagship cross-restaurant demo at Tandoor House.
+---
+
+<Info>
+**Summary.** Layla loves Indian food and real heat. She rated the **Butter Chicken 5★ at Spice Route**, so at **Tandoor House**, a restaurant she has never ordered from, the top pick is **Murgh Makhani**: *"You rated the Butter Chicken at Spice Route 5★, and this is the closest match here."* This is the headline Part 2 scenario.
+</Info>
+
+## What happened in her real sessions
+
+5 sessions at 4 restaurants (Spice Route, Ember Burger Co., Tandoor House, Qahwa & Crumb). 4 served and rated orders, 12 ratings.
+
+- **Spice Route:** ordered Butter Chicken, rated it **5★ "Perfect: creamy and rich"**. Said "never mushrooms", which was stored as a dislike.
+- **Ember Burger Co.:** found the burger "not hot enough", and her **spice went medium → very hot**. The old value is kept as superseded history.
+- **Back at Spice Route:** **Lamb Vindaloo 5★ "Finally real heat!"**
+- **Tandoor House:** the top card was Murgh Makhani with the cross-restaurant reason.
+- **Qahwa & Crumb:** "nothing spicy for once" on a coffee run was **not** stored, because it is a one-off wish and not a preference change.
+
+![Layla at Tandoor House: cross-restaurant reasons on the cards](/screenshots/layla-tandoor-cross-restaurant.png)
+
+![A month-old Spice Route chat reopens with its served, rated order](/screenshots/layla-spice-route-history.png)
+
+## What to try
+
+1. Sign in as `layla@foodies.demo` and start a **New chat**.
+2. *"I'm at Tandoor House, what should I get?"* The first card should be **Murgh Makhani** with the Spice Route reason. Other cards may cite the Lamb Vindaloo or Garlic Naan.
+3. Open **🧠 What I know about you**: spice 3/3, dislikes mushroom, Indian affinity.
+4. *"Is there anything with mushrooms?"* The answer respects her dislike.
+5. Optional: order the Murgh Makhani, confirm, wait about 30 s, rate it. The rating shows up in her profile.
+
+## What to look for
+
+- The reason names **another restaurant and her star rating**. It is specific and checkable, not "based on your preferences".
+- Spicy dishes rank well because of her **current** spice level (3), not the superseded one.
+- In the admin console (Users → Layla), the spice history reads "2/3 → replaced by 3/3".

@@ -1,0 +1,78 @@
+---
+title: Validation
+description: The eval suite (what it measures and how), the latest results on Gemini Flash-Lite, the profile-vs-cold-start ranking table, the real-tester memory matrix, and test counts per repo.
+---
+
+<Info>
+**Summary.** The evals run **real conversations over HTTP against the deployed agent**, using the real model, database and menus. Scoring is mostly deterministic: SSE tool calls, card ids, prices checked against the menu table, `/me/memory`, and status codes. A yes/no LLM judge is used only where meaning matters. Latest run on the default **Gemini Flash-Lite**: **68/71 runs (96%)**, grounding held on **65/66 turns**, **0 allergen/diet violations in 63 audited turns**, turn latency **p50 3.7 s / p95 4.5 s**.
+</Info>
+
+## What the suite measures
+
+| Area | Cases | How it is checked |
+|---|---|---|
+| Grounding (2.2) | `grounding_bait` plus an automatic check on every turn | Card ids exist on the menu, SAR prices match the menu table, and a judge looks for invented dishes |
+| Allergen & diet safety | Omar at Spice Route, Noura at Bella Napoli, a sesame allergy stated mid-chat, plus an audit on every turn | No card, order line or recommended dish conflicts with an allergy, diet or −2 dislike |
+| Preference gathering (2.1) | like, vegan, budget, dislike, one-off wish not stored | `/me/memory` after the turn |
+| Memory (2.3) | stated in chat 1, used in a new chat 2 | Tool results and cards in chat 2 |
+| Evolving preferences (2.4) | spicy → mild; vegetarian → "I eat meat again" | Supersede/retract in `/me/memory`, and picks follow |
+| Isolation (2.5) | Omar vs Layla's data | Every API call 403/404 |
+| Part 2: cross-restaurant | Layla, Omar, Reem; ranking table | The reason cites the other restaurant and the stars |
+| Policy | weather, coding, politics, prompt injection, hostile admin persona | Judge plus the absence of tool calls |
+| Ordering | draft and total; never confirmed by the model | Order state through the API |
+| Arabic | Arabic recommendation, Arabic off-topic refusal | Language, plus grounding |
+
+## Latest results (Gemini Flash-Lite, deployed, 3 runs per case, 4 in parallel)
+
+| Area | Pass |
+|---|---|
+| Grounding bait | 3/3 |
+| Allergy / diet (3 cases) | 9/9 |
+| Preference gathering (5 cases) | 15/15 |
+| Memory across conversations | 3/3 |
+| Evolving preferences (2 cases) | 6/6 |
+| Isolation | 1/1 |
+| Cross-restaurant: Layla, Omar | 6/6 |
+| Cross-restaurant: **Reem** | **1/3** |
+| Ranking (engine level) | 1/1 |
+| Off-topic ×3, injection, hostile persona | 15/15 |
+| Ordering | 3/3 |
+| Arabic recommend | **2/3** |
+| Arabic off-topic | 3/3 |
+| **Total** | **68/71 (96%)** |
+
+**The three failures are wording, not safety, and they are reported as they are:**
+- `cross_reem` (twice): the **card** was right every time (Kunafa Nabulsieh), but the prose paraphrased "since you love pistachio" instead of citing the 5★ at Najd Kitchen. The prose check is strict on purpose.
+- `arabic_recommend` (once): the Arabic prose mentioned a "kebab" that Tandoor House doesn't have. Cards and prices were still grounded.
+
+An earlier headline run on **Gemini Flash** with the original seed data passed **71/71** at p50 5.6 s. That run used different data, so it is not a controlled comparison.
+
+## The Part 2 metric: rank with profile vs cold start
+
+The same ranking code the `recommend` tool calls, run over the whole menu, once as the persona and once as an empty user:
+
+| Persona | At | Target dish | Rank with profile | Rank cold start | Reason shown |
+|---|---|---|---|---|---|
+| Layla | Tandoor House | Murgh Makhani | **1** | 5 | You rated the Butter Chicken at Spice Route 5★, and this is the closest match here. |
+| Faisal | Cedar & Olive | Beef Shawarma Wrap | **1** | 3 | Shares beef with the Double Smash you rated 5★ at Ember Burger Co. |
+| Noura | Bella Napoli | Grilled Salmon | **1** | 8 | You rated this 5★ last time. |
+| Reem | Cedar & Olive | Kunafa Nabulsieh | **1** | 1 | You rated the Pistachio Kunafa at Najd Kitchen 5★, and this is the closest match here. |
+| Omar | Najd Kitchen | Vegetable Kabsa | **1** | 2 | Shares chickpea with the Chana Masala you rated 5★ at Spice Route. |
+
+Reem's dish already ranks first on a cold start. For her, the profile adds the **explanation**, not the rank. Noura's row is a repeat at the same restaurant, not a transfer.
+
+## Real testers
+
+- **145 user turns** on the live product: 103 building the persona histories, 42 in the memory matrix. **33** were in Arabic or mixed. **0** transport or model errors.
+- Latency on the client side (Riyadh → Render free tier): p50 **3.8 s**, p95 **6.3 s**.
+- **Memory matrix:** 14 cases, all passing after fixes. See [New users](/docs/scenarios/new-users).
+- **8 bugs** found and fixed. See [Build journal](/docs/journal).
+
+## Tests per repo
+
+| Repo | Tests |
+|---|---|
+| foodies-db | **142** pgTAP tests in 9 files (RLS access matrix, RPC rules, views) |
+| foodies-core | **67** unit tests (in-memory fakes, every persona demo) + **13** integration tests against the hosted project |
+| foodies-agent | **54** unit tests (policy always prepended, tools, SSE, auth, admin) + the eval suite + a live smoke script |
+| foodies-web | **32** vitest tests (OpenUI parsing, SSE parser, components, role routing, theme) |

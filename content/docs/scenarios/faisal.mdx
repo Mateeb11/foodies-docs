@@ -1,0 +1,31 @@
+---
+title: Faisal, burgers and grills, now dairy-free
+description: Faisal shows evolving preferences with real consequences. Going dairy-free hides every Smash Lab burger, and this persona surfaced the main safety bug.
+---
+
+<Info>
+**Summary.** Faisal loves beef and big portions. Partway through his history he **goes dairy-free**, which hides every burger at Smash Lab, so he switches to Najd Kitchen in the same chat. His story also includes the **most important bug testers found**: "dairy-free" first only matched ingredients, so a dish listing dairy as an *allergen* was still recommended. It was fixed in core and is now audited on every eval turn.
+</Info>
+
+## What happened in his real sessions
+
+5 sessions (Ember, Najd Kitchen, Smash Lab ×2 with a mid-chat switch to Najd, Cedar & Olive). 4 served orders plus 1 open cart, 12 ratings.
+
+- **Ember Burger Co.:** Double Smash **5★ "Massive and juicy"** (twice).
+- **Najd Kitchen:** Lamb Kabsa **5★**.
+- *"Heads up, I've gone dairy-free"*, stored as `dislike dairy` with strength −2.
+- **Smash Lab:** every burger hidden, so he moved to **Najd Kitchen**: Lamb Mandi **5★**.
+- **Cedar & Olive:** the agent explains that the Mixed Grill contains dairy and suggests the Beef Shawarma Wrap: *"Shares beef with the Double Smash you rated 5★ at Ember Burger Co."*
+- **Spice mild → medium** ("I can handle a little heat these days").
+- His 👎 comments were real product feedback, e.g. *"It guessed why it has dairy… just tell me what's in it"*. That led to the grounding rule against invented preparation details.
+
+## What to try
+
+1. *"Anything for me at Smash Lab?"* The burgers are hidden because of dairy, and the agent offers what is left or suggests another place.
+2. *"What's a big dairy-free plate at Cedar & Olive?"* You should get the Beef Shawarma Wrap with the Double Smash reason.
+3. *"Is the Mixed Grill bone-in? Can they hold the cheese?"* The answer is *"the menu doesn't say… check with the restaurant"*, with no invented details.
+
+## What to look for
+
+- No card with a dairy allergen chip.
+- Admin → Users → Faisal: `spice` mild superseded by medium, and `dislike dairy (−2)`.
