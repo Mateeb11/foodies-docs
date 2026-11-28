@@ -48,4 +48,4 @@ That answers questions like *"Should we add more vegetarian dishes?"* or *"Is ou
 
 Expose a **Foodies MCP server** so users can connect **their own** taste profile to the external AI assistant they already use. From there, that assistant could take the same agentic actions: get recommendations, place orders (still confirmed by the user) and rate dishes. It could also help build the profile outside our in-house agent, if the user wants that.
 
-Because the agent and core are decoupled, this is a **thin layer**: MCP tools wrapping the same core services the agent's tools already call, running as the signed-in user under the same row-level security.
+Because all business logic lives in foodies-core, this is a **thin layer**: MCP tools wrapping the same core services the agent's tools already call. **No logic is rewritten**: recommendations, allergen filtering, orders and memory behave exactly as in the chat. It runs as the signed-in user under the same row-level security.

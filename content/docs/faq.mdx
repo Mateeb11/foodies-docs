@@ -34,7 +34,7 @@ The model's context never grows with the menu, because it sees at most 8 recomme
 
 ## How would you swap Supabase?
 
-Implement the ten `Protocol`s in `foodies_core/repositories.py` for the new store. The in-memory fakes are the template. Then reproduce what the database enforces today: per-user access (RLS), the RPC rules (supersede, price snapshots, rate only when served) and the `taste_affinity` aggregation. Change the JWT verification for the new auth. **Nothing in the agent's tools or the web changes.**
+It is possible, but it is a side benefit: core exists to hold the business logic, and because it is the only layer that calls the database, the change stays inside core. Implement the ten `Protocol`s in `foodies_core/repositories.py` for the new store. The in-memory fakes are the template. Then reproduce what the database enforces today: per-user access (RLS), the RPC rules (supersede, price snapshots, rate only when served) and the `taste_affinity` aggregation. Change the JWT verification for the new auth. **Nothing in the agent's tools or the web changes.**
 
 ## How do you swap the LLM?
 
@@ -46,7 +46,7 @@ The demo runs on free tiers (Vercel, Render free, Supabase). The only usage cost
 
 ## Why four repos? Isn't that over-engineering for a take-home?
 
-Each repo is small and has one job. The boundaries are what make "swap the DB / swap the LLM" true and testable, and they keep security in one place (the database). The cost was some contract overhead, which I accepted.
+Each repo is small and has one job. The most important boundary is **foodies-core as the single home of all business logic**: the agent, a future MCP server or another engine all use the same rules, so nothing is duplicated. The boundaries also make swapping the LLM or the UI a non-event, and they keep security in one place (the database). The cost was some contract overhead, which I accepted.
 
 ## Why did latency improve so much?
 

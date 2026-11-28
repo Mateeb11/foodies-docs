@@ -55,7 +55,7 @@ Why this over the others:
 
 ### Trade-offs I accepted
 
-- **Four repos instead of a monolith.** This adds some contract overhead. In return the "swap the DB / swap the LLM" claims are real and testable, and security sits in one place (the database).
+- **Four repos instead of a monolith.** This adds some contract overhead. In return all business logic lives in one place (foodies-core) that every client shares, the LLM and UI are swappable, and security sits in one place (the database).
 - **Prompt-driven memory capture.** Preferences are saved only when the model calls the tool. This is the main remaining risk, so the evals measure it.
 - **Token/synonym matching, not semantic.** It is simple and predictable, but "cilantro" vs "coriander" needed a synonym fix (a bug testers found).
 - **Free hosting.** Render's free tier has cold starts and 512 MB of memory. That memory limit caused a real incident (see [Build journal](/docs/journal)).

@@ -19,7 +19,7 @@ The stack is split into **four independent products** (UI, engine, core, databas
 | Web | **React + Vite** | Well-known library with a huge ecosystem, prior experience; Vite for fast builds |
 | Generative UI | **OpenUI** | A rich component library ready to use, prior experience |
 | Data | **Supabase** (Postgres, Auth, RLS, Vault, pgTAP) | Quick to start, with sign-in, row-level security and ready-made APIs on Postgres |
-| Core | **Plain Python + pydantic** | Domain rules behind repository interfaces, so the database can be swapped |
+| Core | **Plain Python + pydantic** | The single source of truth for all business logic, shared by every client (agent today, MCP server or another engine later), so nothing is duplicated |
 | Hosting | **Vercel** (web, docs) + **Render** (agent) | Free tiers that are enough for a demo |
 | Docs | **Unmint** | Mintlify-style docs, open source, AI-readable (`llms.txt`) |
 | Built with | **Claude Code (Claude Opus 5.5)** + subagents | Orchestrated, parallel, contract-first build with evals and reviewers |
@@ -51,9 +51,9 @@ See [Settings, models & security](/docs/settings-and-security).
 - **Vault** for provider API keys,
 - **pgTAP** for database tests (142 of them).
 
-## Core: plain Python behind interfaces
+## Core: one place for all business logic
 
-The domain rules (scoring, preference conventions, order status) are plain Python + pydantic behind ten small repository interfaces, so any database can be swapped in. See [How it works](/docs/how-it-works#four-products-and-why-they-are-decoupled).
+foodies-core is plain Python + pydantic and holds **all business logic**: menu search, recommendation scoring and reasons, allergen and diet filtering, preferences with supersede, orders and status, ratings, the taste profile, conversations, settings and admin insights. The agent engine calls it today. A future MCP server, a direct API for the UI, or a different agent engine would call the same services, so the rules never get duplicated or drift apart. It is also the only layer that calls the database (through small repository interfaces), so swapping the database is a side benefit. See [How it works](/docs/how-it-works#four-products-and-why-they-are-decoupled).
 
 ## Hosting: Vercel and Render
 

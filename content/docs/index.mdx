@@ -28,7 +28,7 @@ The agent runs on Render's free tier, which sleeps when idle. After a quiet peri
 | Repo | Role |
 |---|---|
 | [foodies-db](https://github.com/Mateeb11/foodies-db) | Postgres schema, row-level security, RPCs, seed (10 restaurants, about 140 dishes), pgTAP tests |
-| [foodies-core](https://github.com/Mateeb11/foodies-core) | Python domain library: models, repository interfaces, deterministic scoring, services. No LLM and no web code |
+| [foodies-core](https://github.com/Mateeb11/foodies-core) | **The single source of truth for all business logic** (recommendations, allergen filtering, memory, orders, ratings, admin insights). Every client uses it, and it is the only layer that calls the database. No LLM and no web code |
 | [foodies-agent](https://github.com/Mateeb11/foodies-agent) | Google ADK agent behind a FastAPI + SSE API, the fixed policy, 13 tools over core, the eval suite |
 | [foodies-web](https://github.com/Mateeb11/foodies-web) | React chat with generative UI (OpenUI), Arabic/RTL, light/dark mode, admin console |
 | [foodies-docs](https://github.com/Mateeb11/foodies-docs) | This site |
@@ -36,7 +36,7 @@ The agent runs on Render's free tier, which sleeps when idle. After a quiet peri
 ```mermaid
 flowchart LR
   WEB["foodies-web<br/>React + OpenUI<br/>(Vercel)"] -- "HTTPS + SSE<br/>user JWT" --> AGENT["foodies-agent<br/>FastAPI + ADK + LiteLLM<br/>(Render)"]
-  AGENT -- "Python import" --> CORE["foodies-core<br/>rules + data access"]
+  AGENT -- "Python import" --> CORE["foodies-core<br/>all business logic"]
   CORE -- "PostgREST as the user (RLS)" --> DB[("foodies-db<br/>Supabase Postgres + Vault")]
   AGENT -- LiteLLM --> LLM["LLM provider<br/>OpenRouter default"]
 ```
@@ -47,7 +47,11 @@ Foodies does more than suggest dishes. Through tools it **works out where you ar
 
 ## Four independent products
 
-Foodies is built as four separate products that are deliberately **not coupled**: the **UI** (foodies-web), the **engine** (foodies-agent), the **core** domain logic (foodies-core) and the **database** (foodies-db). Each one talks only to the layer below it through a written contract. Any one of them can be replaced by another stack later: a new database through a new core adapter, another LLM through a setting, a mobile app or WhatsApp bot as another client of the agent API. Each could also be reused or sold on its own. The [swap matrix](/docs/how-it-works#swap-matrix) shows what changes and what stays.
+Foodies is built as four separate products that are deliberately **not coupled**: the **UI** (foodies-web), the **engine** (foodies-agent), the **core** domain logic (foodies-core) and the **database** (foodies-db). Each one talks only to the layer below it through a written contract.
+
+The centre is **foodies-core, the single source of truth for all business logic**: menu search, recommendation scoring and reasons, allergen and diet filtering, preferences with supersede, orders and status, ratings, the taste profile, conversations, settings and admin insights. Every client uses that same logic through it: the agent engine today, a future MCP server, the UI directly if needed, or a different agent engine if ADK is ever swapped out. The logic lives in one place, so it never gets duplicated and never drifts. Core is also the only layer that calls the database, which makes swapping the database a side benefit, not the reason it exists.
+
+Around that centre, every other product can be replaced: another LLM through a setting, a mobile app or WhatsApp bot as another client of the agent API, another agent framework calling the same core. Each could also be reused or sold on its own. The [swap matrix](/docs/how-it-works#swap-matrix) shows what changes and what stays.
 
 ## The story in 60 seconds
 

@@ -4,7 +4,7 @@ description: The architecture (web → agent → core → db), one chat turn end
 ---
 
 <Info>
-**Summary.** Foodies is an **agent that acts**, not only a recommender: it finds the restaurant, recommends, builds the cart, places the order after the user confirms, tracks it, collects ratings and updates memory, all through tools. It is built as four independent products, and each one depends only on the next: the **web** calls only the agent API, the **agent** calls only the core library, and **core** is the only code that knows table names. **The database** enforces security with row-level security. The model picks tools and writes prose. Code does the filtering, scoring and explaining. UI cards receive ids, and the browser loads the real data.
+**Summary.** **foodies-core holds all the business logic** in one place, and every client (the agent today) uses it. Foodies is an **agent that acts**, not only a recommender: it finds the restaurant, recommends, builds the cart, places the order after the user confirms, tracks it, collects ratings and updates memory, all through tools. It is built as four independent products, and each one depends only on the next: the **web** calls only the agent API, the **agent** calls only the core library, and **core** is the only code that knows table names. **The database** enforces security with row-level security. The model picks tools and writes prose. Code does the filtering, scoring and explaining. UI cards receive ids, and the browser loads the real data.
 </Info>
 
 ## Architecture
@@ -109,17 +109,30 @@ Status after confirmation is **derived from `confirmed_at`**, not stored, so the
 
 ## Four products, and why they are decoupled
 
-The four products are deliberately **independent**: UI, engine, core logic and data. Each talks only to the layer below through a contract (an HTTP API, a Python interface, or database RPCs and RLS). Any product can be replaced with another stack or a newer technology without touching the others, and each could be reused or sold on its own.
+The four products are deliberately **independent**: UI, engine, core logic and data. Each talks only to the layer below through a contract (an HTTP API, a Python interface, or database RPCs and RLS). Each could be reused or sold on its own.
+
+**foodies-core is the single source of truth for all business logic**: menu search, recommendation scoring and reasons, allergen and diet filtering, preferences with supersede, orders and status, ratings, the taste profile, conversations, settings and admin insights. Every client calls the same core services, so the rules are written once and never drift. Core is also the only layer that touches the database.
+
+```mermaid
+flowchart LR
+  AG["Agent engine<br/>(ADK today)"] --> CORE
+  MCP["Future MCP server"] -.-> CORE
+  UI["UI / other clients<br/>(via a thin API)"] -.-> CORE
+  OE["Another agent engine<br/>(if ADK is swapped)"] -.-> CORE
+  CORE["foodies-core<br/>all business logic<br/>(one place, no duplication)"] --> DB[("Database<br/>(only core calls it)")]
+```
+
+Solid line: today. Dotted lines: clients that could be added without rewriting any logic.
 
 ### Swap matrix
 
 | Product | Can be replaced by | What changes | What stays |
 |---|---|---|---|
 | **UI** (foodies-web) | A mobile app, WhatsApp bot, kiosk or voice front end | A new client of the agent's HTTP/SSE API (GenUI cards optional; plain Markdown mode exists) | Agent, core, database, memory, policy |
-| **Engine** (foodies-agent) | Another agent framework (LangGraph, a custom loop…) behind the same API | Agent internals: tool wiring and session store | The HTTP API the UI uses, the core services, the database |
+| **Engine** (foodies-agent) | Another agent framework (LangGraph, a custom loop…) behind the same API | Only the agent shell: tool wiring, prompt assembly and session store. **The logic stays in core** | All business logic (core), the HTTP API the UI uses, the database |
 | **LLM / provider** | Any model through LiteLLM (OpenRouter, Gemini, OpenAI, Anthropic…) | An admin setting (plus a key in Vault) | Everything else. No redeploy |
-| **Core** (foodies-core) | A rewrite in another language | The domain rules move with it (scoring, preference conventions) | The database contract and the agent API |
-| **Database** (foodies-db) | Another store (another Postgres host, a document DB…) | A new adapter for core's ten repository interfaces, plus re-creating the access rules and RPC rules | Services, scoring, agent, UI |
+| **Core** (foodies-core) | Not meant to be swapped: it *is* the business logic. It grows by adding new clients (MCP server, other engines, a direct API) | New clients call the same services | One implementation of every rule, shared by all clients |
+| **Database** (foodies-db) | Another store (another Postgres host, a document DB…) | A new adapter inside core (core is the only caller), plus re-creating the access and RPC rules. A side benefit of having one logic layer | All business logic, agent, UI |
 
 
 **What each product owns:**
@@ -127,7 +140,7 @@ The four products are deliberately **independent**: UI, engine, core logic and d
 | Product | Owns | Swap story |
 |---|---|---|
 | **foodies-db** | Schema, RLS, RPCs (supersede, price snapshots, rate-only-when-served), the `taste_affinity` view, Vault | The rules a new database must reproduce are listed in the core README |
-| **foodies-core** | Models, ten repository `Protocol`s, pure scoring, services | **Swap the DB:** implement the ten Protocols. `tests/fakes.py` is a complete in-memory backend, which shows it can be done |
+| **foodies-core** | **All business logic**: services for menu, recommendations, preferences, orders, ratings, taste, conversations, settings, admin; pure scoring; the only database access | **Shared by every client.** Swap the engine and the logic stays here. A new database is one adapter inside core (side benefit) |
 | **foodies-agent** | HTTP/SSE API, auth, the ADK agent, 13 thin tools, policy, evals | **Swap the LLM:** provider and model are an admin setting through LiteLLM, applied within 30 s with no redeploy |
 | **foodies-web** | Chat, GenUI component library, admin console, i18n | Talks only to the agent API, and a mock mode makes every page clickable without a backend |
 
