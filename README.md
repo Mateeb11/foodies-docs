@@ -23,6 +23,17 @@ npm run build
 Content lives in `content/docs/*.mdx`; navigation is in `content/docs/meta.json`. Screenshots are in
 `public/screenshots/`.
 
+## Run with Docker
+
+```sh
+docker build -t foodies-docs .
+docker run --rm -p 3001:3000 foodies-docs   # http://localhost:3001
+```
+
+The image builds with `NEXT_OUTPUT=standalone` (see `next.config.mjs`; Vercel builds don't set it and are
+unchanged) and runs the small standalone Node server as a non-root user. No environment variables are needed.
+It is also part of `compose.yaml` in [foodies-agent](https://github.com/Mateeb11/foodies-agent#run-with-docker).
+
 ## Rules
 
 - No credentials anywhere.

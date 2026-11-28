@@ -1,0 +1,15 @@
+# Keep secrets and local state out of the build context
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.git
+node_modules
+.next
+.source
+.vercel
+__tests__
+.DS_Store
+Dockerfile
+.dockerignore

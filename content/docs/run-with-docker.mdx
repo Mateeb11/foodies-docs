@@ -1,0 +1,32 @@
+---
+title: Run with Docker
+description: Every repo has a Dockerfile; one compose file runs the web app, the agent and these docs locally against the hosted Supabase project.
+---
+
+<Info>
+**Summary.** The hosted demo runs on Vercel (web, docs) and Render (agent) and does not use Docker. Docker is an extra way to run the same code anywhere: one `docker compose up` in **foodies-agent** starts the web app, the agent and the docs against the hosted Supabase project.
+</Info>
+
+## Everything together
+
+Clone `foodies-agent`, `foodies-web` and `foodies-docs` side by side in one folder, then in `foodies-agent`:
+
+```sh
+cp .env.example .env          # Supabase keys, OpenRouter key (credentials are private)
+docker compose up --build     # web http://localhost:8081 · agent http://localhost:8080 · docs http://localhost:3001
+docker compose down
+```
+
+The web image is built with the Supabase URL and anon key from `.env` and `VITE_AGENT_URL=http://localhost:8080`; the agent gets `ALLOWED_ORIGINS=http://localhost:8081` so the browser can call it.
+
+## One image per repo
+
+| Repo | Image | What it does |
+|---|---|---|
+| foodies-agent | Python slim + uv, non-root | FastAPI + ADK service on `$PORT` (8080), health check on `/health`, configured by runtime env vars |
+| foodies-web | Node build → unprivileged nginx | Static SPA with a fallback to `index.html`; `VITE_*` values are build args because Vite inlines them |
+| foodies-docs | Node build → Next.js standalone server | This site; no env vars |
+| foodies-core | Python slim + uv | A library, not a service: the image runs the test suite (integration tests too when env vars are passed) |
+| foodies-db | Alpine + `psql` | Migrator: applies the migrations (optionally the seed or demo history) to any Supabase database given `DATABASE_URL`. A full local stack still comes from `supabase start` |
+
+Each repo's README has a "Run with Docker" section with the exact commands.
