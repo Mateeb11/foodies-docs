@@ -4,7 +4,7 @@ description: What actually happened. The phases of a contract-first multi-agent 
 ---
 
 <Info>
-**Summary.** Foodies was built in one day using **contracts first, then parallel build agents**. One written contract per product (database, core, agent API, web/GenUI), a shared progress log, and one AI coding agent per repo. After integration came three hardening rounds: a reliability incident (**502s from a memory leak on a 512 MB instance**), a security round (**password rotation**, admins can't chat), and a **real-tester round that found 8 bugs**, including one food-safety bug. All of them were fixed and re-tested.
+**Summary.** Foodies was built in one day using **contracts first, then parallel build agents**. One written contract per product (database, core, agent API, web/GenUI), a shared progress log, and one AI coding agent per repo. After integration came three hardening rounds and a final UI pass: a reliability incident (**502s from a memory leak on a 512 MB instance**), a security round (**password rotation**, admins can't chat), and a **real-tester round that found 8 bugs**, including one food-safety bug. All of them were fixed and re-tested.
 </Info>
 
 ## How the build was organised
@@ -28,6 +28,7 @@ description: What actually happened. The phases of a contract-first multi-agent 
 | 6 | Final review | Compliance checks, gitleaks over full history, menu minimums verified on the live DB |
 | 7 | Feedback + Overview | Real 👍/👎 from personas; new admin Overview page (core → agent → web) |
 | 8 | Polish + Flash-Lite evals | Fixes from tester reports, evals on the default model, clean demo reset |
+| 9 | UI pass | Web redesign: icons, quote-style reasons, status stepper, mobile and RTL fixes, cold-start screen, smaller bundle (below) |
 
 ## Incident: 502s under load (memory leak)
 
@@ -73,6 +74,24 @@ Evals only find what you think to test, so testers used the **live product**: 14
 - Stars tapped on a card now reach the model on the next turn.
 - Stale quick replies under old cards are hidden.
 - A named hidden dish always comes with its reason.
+
+## UI pass (after the tester round)
+
+A focused redesign of the web app. It went in three passes: simplify, then a UI/UX polish, then simplify again. Behaviour did not change.
+
+- **SVG icons** instead of emoji in the chrome (memory, theme, language, sign-out).
+- **Reasons as quotes** on recommendation cards, so the "why" stands out from the dish description.
+- **An order status stepper** (Confirmed → Preparing → Served) on the order card.
+- **Mobile fixes:** a compact header and the conversation list in a drawer.
+- **Arabic RTL fixes:** mirrored layout, Arabic dish names and allergen chips.
+- **A "Warming up the kitchen…" screen** while the free-tier agent wakes from sleep.
+- **Main JS bundle 860 kB → 503 kB.**
+
+| Mobile | Arabic, dark | Cold start |
+|---|---|---|
+| ![Chat cards, mobile](/screenshots/mobile-chat.png) | ![Arabic chat, dark, mobile](/screenshots/mobile-arabic-dark.png) | ![Warming up the kitchen](/screenshots/waking-up.png) |
+
+The desktop version is on [How it works](/docs/how-it-works#generative-ui-ids-not-data).
 
 ## Decisions that changed along the way
 
