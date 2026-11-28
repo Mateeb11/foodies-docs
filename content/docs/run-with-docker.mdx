@@ -1,18 +1,75 @@
 ---
 title: Run with Docker
-description: Every repo has a Dockerfile; one compose file runs the web app, the agent and these docs locally against the hosted Supabase project.
+description: Every repo ships a Docker image. Run the whole app on your machine against a local Supabase with only your own LLM key, or against a hosted Supabase project.
 ---
 
 <Info>
-**Summary.** The hosted demo runs on Vercel (web, docs) and Render (agent) and does not use Docker. Docker is an extra way to run the same code anywhere: one `docker compose up` in **foodies-agent** starts the web app, the agent and the docs against the hosted Supabase project.
+**Summary.** The hosted demo runs on Vercel (web, docs) and Render (agent) and does not use Docker. Docker is an extra way to run the same code anywhere. Every repo ships an image, and one `docker compose up` in **foodies-agent** starts the web app, the agent and these docs. With a local Supabase (`supabase start`) you need no private keys at all, only your own LLM API key.
 </Info>
 
-## Everything together
+## Run it locally (no private keys)
 
-Clone `foodies-agent`, `foodies-web` and `foodies-docs` side by side in one folder, then in `foodies-agent`:
+You need git, Docker (running) and the [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started). The local database gets the same schema, restaurants and demo accounts as the hosted one, plus the personas' recorded history.
 
 ```sh
-cp .env.example .env          # Supabase keys, OpenRouter key (credentials are private)
+# 1. Clone the five repos side by side
+for r in foodies-db foodies-core foodies-agent foodies-web foodies-docs; do
+  git clone https://github.com/Mateeb11/$r.git
+done
+
+# 2. Local Supabase: applies the migrations and the seed (demo accounts, 10 restaurants)
+cd foodies-db && supabase start
+
+# 3. Write foodies-agent/.env from `supabase status` + your own OpenRouter key
+cd ../foodies-agent && OPENROUTER_API_KEY=<your key> scripts/local-env.sh
+
+# 4. Agent + web + docs; wait until the agent answers {"ok":true}
+docker compose up --build -d
+curl http://localhost:8080/health
+
+# 5. Load the personas' recorded demo history (needs the agent's tables, created on its first start)
+cd ../foodies-db && docker build -t foodies-db-migrator .
+docker run --rm --add-host=host.docker.internal:host-gateway \
+  -e DATABASE_URL=postgresql://postgres:postgres@host.docker.internal:54322/postgres \
+  -e DEMO_DATA=true foodies-db-migrator
+```
+
+Open the app at [localhost:8081](http://localhost:8081) and these docs at [localhost:3001](http://localhost:3001). Sign in as `layla@foodies.demo` with the **local** seed password `Foodies#2026` (from `foodies-db/supabase/seed.sql`; it works only on a local database, the hosted accounts use a private password). The other accounts are `omar@`, `noura@`, `faisal@`, `reem@`, `hana@`, `yousef@` and `admin@foodies.demo`. Try *"I'm at Tandoor House, what should I get?"* as Layla.
+
+To stop: `docker compose down` in `foodies-agent`, then `supabase stop` in `foodies-db`.
+
+**How it fits together.** `scripts/local-env.sh` reads the local URLs and keys from `supabase status`. The containers reach Supabase on the host through `host.docker.internal` (`SUPABASE_URL`, `SUPABASE_JWKS_URL`, `SUPABASE_DB_URL`), while the browser uses `WEB_SUPABASE_URL=http://127.0.0.1:54321`, which `compose.yaml` passes to the web build. The seed uses the same restaurant and dish ids as the hosted project, so the recorded demo history loads unchanged.
+
+**Other LLM providers.** OpenRouter is the default (any OpenRouter model). For Anthropic, OpenAI or Gemini instead, sign in as `admin@foodies.demo`, open the admin settings, pick the provider and model and paste your key; it is stored in the local Supabase Vault.
+
+## Prompt for your AI coding agent
+
+Paste this into Claude Code, Cursor or a similar agent. It runs the steps above and asks you for your key.
+
+```text
+Set up the Foodies app locally with Docker. Prerequisites: git, Docker (running), Supabase CLI.
+1. In an empty folder, clone side by side:
+   for r in foodies-db foodies-core foodies-agent foodies-web foodies-docs; do git clone https://github.com/Mateeb11/$r.git; done
+2. cd foodies-db && supabase start   (local Supabase: applies migrations + seed with demo accounts)
+3. Ask me for my OpenRouter API key. Do not print, log or commit it. Then:
+   cd ../foodies-agent && OPENROUTER_API_KEY=<my key> scripts/local-env.sh   (writes .env from `supabase status`)
+   If I have no OpenRouter key, run it without the key and tell me to set Anthropic/OpenAI/Gemini later in the admin settings.
+4. docker compose up --build -d, then poll curl -s http://localhost:8080/health until it returns {"ok":true}.
+5. Load the recorded demo history:
+   cd ../foodies-db && docker build -t foodies-db-migrator .
+   docker run --rm --add-host=host.docker.internal:host-gateway -e DATABASE_URL=postgresql://postgres:postgres@host.docker.internal:54322/postgres -e DEMO_DATA=true foodies-db-migrator
+6. Open http://localhost:8081 (app) and http://localhost:3001 (docs). Tell me to sign in as layla@foodies.demo
+   with the local seed password Foodies#2026 (local only) and ask "I'm at Tandoor House, what should I get?".
+   Other accounts: omar, noura, faisal, reem, hana, yousef, admin (all @foodies.demo).
+7. To stop later: docker compose down (foodies-agent), then supabase stop (foodies-db).
+```
+
+## Against a hosted Supabase project
+
+With your own Supabase project (migrations applied with the foodies-db migrator or `supabase db push`), fill in `.env` instead of running `scripts/local-env.sh`:
+
+```sh
+cp .env.example .env          # Supabase URL and keys, JWKS URL, session pooler URL, OpenRouter key
 docker compose up --build     # web http://localhost:8081 · agent http://localhost:8080 · docs http://localhost:3001
 docker compose down
 ```
@@ -27,6 +84,6 @@ The web image is built with the Supabase URL and anon key from `.env` and `VITE_
 | foodies-web | Node build → unprivileged nginx | Static SPA with a fallback to `index.html`; `VITE_*` values are build args because Vite inlines them |
 | foodies-docs | Node build → Next.js standalone server | This site; no env vars |
 | foodies-core | Python slim + uv | A library, not a service: the image runs the test suite (integration tests too when env vars are passed) |
-| foodies-db | Alpine + `psql` | Migrator: applies the migrations (optionally the seed or demo history) to any Supabase database given `DATABASE_URL`. A full local stack still comes from `supabase start` |
+| foodies-db | Alpine + `psql` | Migrator: applies the migrations (optionally the seed or demo history) to any Supabase database given `DATABASE_URL`. A full local stack comes from `supabase start` |
 
 Each repo's README has a "Run with Docker" section with the exact commands.

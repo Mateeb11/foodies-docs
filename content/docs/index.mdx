@@ -33,6 +33,8 @@ The agent runs on Render's free tier, which sleeps when idle. After a quiet peri
 | [foodies-web](https://github.com/Mateeb11/foodies-web) | React chat with generative UI (OpenUI), Arabic/RTL, light/dark mode, admin console |
 | [foodies-docs](https://github.com/Mateeb11/foodies-docs) | This site |
 
+Every repo ships a Docker image, and `docker compose up` in foodies-agent runs the web app, the agent and these docs on your machine, even against a local Supabase with only your own LLM key. See [Run with Docker](/docs/run-with-docker).
+
 ```mermaid
 flowchart LR
   WEB["foodies-web<br/>React + OpenUI<br/>(Vercel)"] -- "HTTPS + SSE<br/>user JWT" --> AGENT["foodies-agent<br/>FastAPI + ADK + LiteLLM<br/>(Render)"]
